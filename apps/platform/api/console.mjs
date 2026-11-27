@@ -1,0 +1,162 @@
+// ORVA Console API: the workspace shell (profile, organizations, launcher,
+// favorites, cross-module dashboard, global search, notifications, health).
+import { pool } from '../lib/db.mjs';
+import { createRouter, fail, isUuid, readJson, assertSameOrigin, sendJson, HttpError } from '../lib/http.mjs';
+import { requireSession, modulePermissions, hasModule } from '../lib/session.mjs';
+import { implementedModules } from '../modules.mjs';
+
+export const PLATFORM_VERSION = '0.2.0.0';
+
+const CATEGORY_LABELS = {
+  sales_customers: 'Sales & Customers',
+  finance: 'Finance',
+  supply_chain: 'Supply Chain',
+  operations: 'Operations & Assets',
+  people: 'People',
+  projects: 'Projects & Productivity',
+  platform: 'Platform',
+};
+
+async function me(req) {
+  const s = await requireSession(req);
+  const [orgs, modules, prefs] = await Promise.all([
+    pool.query(
+      `SELECT o.id, o.name, m.role FROM core.memberships m JOIN core.organizations o ON o.id = m.organization_id
+        WHERE m.user_id = $1 AND m.status = 'active' AND o.status = 'active' ORDER BY o.name`, [s.user.id]),
+    pool.query(`SELECT module_key, name, description, route, status, category, icon, color, sort_order, version FROM core.modules ORDER BY sort_order, name`),
+    pool.query(`SELECT preference_key, preference_value FROM core.user_preferences WHERE user_id = $1`, [s.user.id]),
+  ]);
+  const preferences = Object.fromEntries(prefs.rows.map((r) => [r.preference_key, r.preference_value]));
+  return {
+    user: s.user,
+    organization: { id: s.organization.id, name: s.organization.name, profile: s.organization.profile },
+    membership: { role: s.membership.role, is_admin: s.isOrgAdmin },
+    organizations: orgs.rows,
+    modules: modules.rows.map((m) => ({
+      ...m,
+      category_label: CATEGORY_LABELS[m.category] || m.category,
+      accessible: hasModule(s, m.module_key),
+      permissions: hasModule(s, m.module_key) ? modulePermissions(s, m.module_key) : [],
+    })),
+    favorites: Array.isArray(preferences.favorite_apps?.modules) ? preferences.favorite_apps.modules : [],
+    can_manage_settings: s.user.is_platform_owner,
+    platform_version: PLATFORM_VERSION,
+  };
+}
+
+async function saveFavorites(req) {
+  assertSameOrigin(req);
+  const s = await requireSession(req);
+  const body = await readJson(req);
+  if (!Array.isArray(body.modules) || body.modules.length > 30 || body.modules.some((k) => typeof k !== 'string' || !/^[a-z0-9_-]{2,80}$/.test(k))) {
+    fail(422, 'Daftar aplikasi favorit tidak valid.');
+  }
+  const modules = [...new Set(body.modules)];
+  await pool.query(
+    `INSERT INTO core.user_preferences(user_id, preference_key, preference_value) VALUES ($1, 'favorite_apps', $2::jsonb)
+     ON CONFLICT (user_id, preference_key) DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = now()`,
+    [s.user.id, JSON.stringify({ modules })],
+  );
+  return { modules };
+}
+
+async function dashboard(req) {
+  const s = await requireSession(req);
+  const sections = [];
+  for (const m of implementedModules) {
+    if (!m.summary || !hasModule(s, m.key) || !modulePermissions(s, m.key).includes('read')) continue;
+    try {
+      sections.push({ module_key: m.key, ...(await m.summary(s)) });
+    } catch (error) {
+      console.error(`Dashboard summary failed for ${m.key}:`, error);
+      sections.push({ module_key: m.key, error: 'Ringkasan modul tidak dapat dimuat.' });
+    }
+  }
+  const activity = await pool.query(
+    `SELECT e.action, e.resource_type, e.summary, e.module_key, e.created_at, u.full_name AS actor_name
+       FROM core.admin_audit_events e LEFT JOIN core.users u ON u.id = e.actor_id
+      WHERE e.organization_id = $1 AND e.module_key = ANY($2::text[])
+      ORDER BY e.created_at DESC LIMIT 12`,
+    [s.organization.id, [...s.modules]],
+  );
+  const counts = await pool.query(
+    `SELECT (SELECT count(*) FROM core.memberships WHERE organization_id = $1 AND status = 'active') AS members,
+            (SELECT count(*) FROM core.organization_modules om JOIN core.modules x USING (module_key)
+              WHERE om.organization_id = $1 AND om.enabled AND x.status = 'available') AS enabled_modules`,
+    [s.organization.id],
+  );
+  return {
+    generated_at: new Date().toISOString(),
+    organization: { id: s.organization.id, name: s.organization.name },
+    sections,
+    activity: activity.rows,
+    workspace: counts.rows[0],
+  };
+}
+
+async function search(req, url) {
+  const s = await requireSession(req);
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+  if (q.length < 2) return { data: [] };
+  const results = [];
+  for (const m of implementedModules) {
+    if (!m.search || !hasModule(s, m.key) || !modulePermissions(s, m.key).includes('read')) continue;
+    try { results.push(...(await m.search(s, q))); } catch (error) { console.error(`Search failed for ${m.key}:`, error); }
+  }
+  return { data: results.slice(0, 30) };
+}
+
+async function notifications(req) {
+  const s = await requireSession(req);
+  const { rows } = await pool.query(
+    `SELECT id, module_key, title, body, link, read_at, created_at FROM core.notifications
+      WHERE user_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 30`,
+    [s.user.id, s.organization.id],
+  );
+  return { data: rows, unread: rows.filter((r) => !r.read_at).length };
+}
+
+async function readNotification(req, params) {
+  assertSameOrigin(req);
+  const s = await requireSession(req);
+  if (params.id === 'all') {
+    await pool.query(`UPDATE core.notifications SET read_at = now() WHERE user_id = $1 AND organization_id = $2 AND read_at IS NULL`, [s.user.id, s.organization.id]);
+    return { ok: true };
+  }
+  if (!isUuid(params.id)) fail(422, 'Notifikasi tidak valid.');
+  await pool.query(`UPDATE core.notifications SET read_at = now() WHERE id = $1 AND user_id = $2 AND read_at IS NULL`, [params.id, s.user.id]);
+  return { ok: true };
+}
+
+async function health() {
+  const started = Date.now();
+  await pool.query('SELECT 1');
+  const migrations = await pool.query(`SELECT count(*) AS applied FROM core.schema_migrations`).catch(() => ({ rows: [{ applied: null }] }));
+  return { status: 'ok', version: PLATFORM_VERSION, database: 'connected', db_latency_ms: Date.now() - started, migrations_applied: migrations.rows[0].applied, modules: implementedModules.map((m) => m.key) };
+}
+
+const match = createRouter('/api/console', [
+  ['GET', '/me', (req) => me(req)],
+  ['PUT', '/favorites', (req) => saveFavorites(req)],
+  ['GET', '/dashboard', (req) => dashboard(req)],
+  ['GET', '/search', (req, url) => search(req, url)],
+  ['GET', '/notifications', (req) => notifications(req)],
+  ['POST', '/notifications/:id/read', (req, url, params) => readNotification(req, params)],
+  ['GET', '/health', () => health()],
+]);
+
+export async function handleConsoleApi(req, res, pathname) {
+  if (!pathname.startsWith('/api/console/')) return false;
+  const found = match(req.method, pathname);
+  if (!found) { sendJson(res, 404, { error: 'Endpoint tidak ditemukan.' }); return true; }
+  if (found.methodNotAllowed) { sendJson(res, 405, { error: 'Metode tidak diizinkan.' }); return true; }
+  try {
+    const url = new URL(req.url, 'http://orva.local');
+    sendJson(res, 200, await found.route.handler(req, url, found.params));
+  } catch (error) {
+    if (error instanceof HttpError) sendJson(res, error.status, { error: error.message, ...(error.details ? { details: error.details } : {}) });
+    else if (pathname === '/api/console/health') sendJson(res, 503, { status: 'error', database: 'unavailable' });
+    else { console.error('Console API error:', error); sendJson(res, 500, { error: 'Terjadi kesalahan pada server.' }); }
+  }
+  return true;
+}

@@ -1,33 +1,135 @@
+// ORVA web service: one Node.js process serving the Console (SPA shell),
+// the platform APIs and every implemented business module.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleCrmApi } from '../module/mod-crm/api/server.mjs';
-import { handleIdentityApi, canAccessModule, getSessionClaims } from '../module/mod-crm/api/identity.mjs';
-import { verifyAccessToken } from '../module/mod-crm/api/auth.mjs';
+import { handleIdentityApi } from '../platform/api/identity.mjs';
+import { handleConsoleApi } from '../platform/api/console.mjs';
+import { implementedModules, initModules } from '../platform/modules.mjs';
+import { getSession } from '../platform/lib/session.mjs';
+import { sendJson } from '../platform/lib/http.mjs';
+import { closePool } from '../platform/lib/db.mjs';
 
-const root=path.dirname(fileURLToPath(import.meta.url));
-const webRoot=path.join(root,'public');
-const crmRoot=path.resolve(root,'../module/mod-crm/public');
-const host=process.env.HOST||'127.0.0.1';
-const port=Number(process.env.PORT||3200);
-const contentTypes={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
-if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid PORT configuration');
-function hasSession(req){const cookie=(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('orva_session='));if(!cookie)return false;try{verifyAccessToken(decodeURIComponent(cookie.slice('orva_session='.length)),process.env.ORVA_AUTH_SECRET);return true;}catch{return false;}}
-function resolveInside(base,relative){const target=path.resolve(base,relative);return target===base||target.startsWith(base+path.sep)?target:null;}
-function sendFile(req,res,file){fs.stat(file,(error,stats)=>{if(error||!stats.isFile()){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Not Found');}res.writeHead(200,{'Content-Type':contentTypes[path.extname(file).toLowerCase()]||'application/octet-stream','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);});}
-const server=http.createServer(async(req,res)=>{
- let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{res.writeHead(400);return res.end('Bad Request');}
- if(pathname.startsWith('/api/')){try{const handled=pathname.startsWith('/api/auth/')||pathname.startsWith('/api/admin/')?await handleIdentityApi(req,res,pathname):pathname.startsWith('/api/crm/')?await handleCrmApi(req,res,pathname):false;if(handled)return;}catch(error){console.error('ORVA API error:',error);if(!res.headersSent){res.writeHead(500,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Internal server error'}));}return;}}
- if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end('Method Not Allowed');}
- if(pathname==='/login')return sendFile(req,res,path.join(webRoot,'login.html'));
- const protectedPath=pathname==='/'||pathname==='/dashboard'||pathname==='/admin'||pathname==='/crm'||pathname.startsWith('/crm/');
- if(protectedPath&&!hasSession(req)){res.writeHead(302,{Location:'/login','Cache-Control':'no-store'});return res.end();}
- if(pathname==='/admin'){const claims=await getSessionClaims(req);if(!claims?.is_platform_owner){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Forbidden');}return sendFile(req,res,path.join(webRoot,'admin.html'));}
- if(pathname==='/crm'||pathname.startsWith('/crm/')){if(!await canAccessModule(req,'crm')){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});return res.end('CRM access is not assigned to this account');}if(pathname==='/crm'||pathname==='/crm/'){return sendFile(req,res,path.join(crmRoot,'index.html'));}const relative=pathname.slice(5);const file=resolveInside(crmRoot,relative);if(!file){res.writeHead(403);return res.end('Forbidden');}if(path.extname(relative)==='')return sendFile(req,res,path.join(crmRoot,'index.html'));return sendFile(req,res,file);}
- if(pathname==='/')return sendFile(req,res,path.join(webRoot,'index.html'));
- if(pathname==='/dashboard')return sendFile(req,res,path.join(webRoot,'dashboard.html'));
- const asset=resolveInside(webRoot,pathname.replace(/^\/+/,''));if(!asset||path.extname(pathname)===''){res.writeHead(404);return res.end('Not Found');}return sendFile(req,res,asset);
+const root = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.join(root, 'public');
+const host = process.env.HOST || '127.0.0.1';
+const port = Number(process.env.PORT || 3210);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT configuration');
+if (!process.env.ORVA_AUTH_SECRET || process.env.ORVA_AUTH_SECRET.length < 32) throw new Error('ORVA_AUTH_SECRET must be set (min 32 chars)');
+
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8',
+};
+const BASE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+// The Console and login page load scripts from /assets only.
+const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+
+// Client-side routes rendered by the Console SPA (deep links and refresh work).
+const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/];
+const LEGACY_REDIRECTS = { '/dashboard': '/', '/index.html': '/', '/home': '/' };
+
+function resolveInside(base, relative) {
+  const target = path.resolve(base, relative);
+  return target === base || target.startsWith(base + path.sep) ? target : null;
+}
+
+function sendFile(req, res, file, { csp = false, cache = 'no-cache' } = {}) {
+  fs.stat(file, (error, stats) => {
+    if (error || !stats.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...BASE_HEADERS });
+      res.end('Not Found');
+      return;
+    }
+    const headers = { 'Content-Type': CONTENT_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': cache, ...BASE_HEADERS };
+    if (csp) headers['Content-Security-Policy'] = APP_CSP;
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+function redirect(res, location) {
+  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...BASE_HEADERS });
+  res.end();
+}
+
+async function handleApi(req, res, pathname) {
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
+  if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
+  for (const m of implementedModules) {
+    if (await m.handleApi(req, res, pathname)) return true;
+  }
+  sendJson(res, 404, { error: 'Endpoint tidak ditemukan.' });
+  return true;
+}
+
+const server = http.createServer(async (req, res) => {
+  let url;
+  let pathname;
+  try {
+    url = new URL(req.url, 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400); res.end('Bad Request'); return;
+  }
+  try {
+    if (pathname.startsWith('/api/')) { await handleApi(req, res, pathname); return; }
+    if (pathname === '/healthz') { await handleConsoleApi(req, res, '/api/console/health'); return; }
+    if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end('Method Not Allowed'); return; }
+
+    if (pathname === '/login') {
+      if (await getSession(req)) return redirect(res, '/');
+      return sendFile(req, res, path.join(publicDir, 'login.html'), { csp: true });
+    }
+    if (LEGACY_REDIRECTS[pathname]) return redirect(res, LEGACY_REDIRECTS[pathname]);
+
+    if (pathname === '/admin' || pathname === '/settings') {
+      const session = await getSession(req);
+      if (!session) return redirect(res, '/login?next=' + encodeURIComponent(pathname));
+      if (!session.user.is_platform_owner) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...BASE_HEADERS });
+        res.end('Settings Center hanya untuk ORVA Owner.');
+        return;
+      }
+      return sendFile(req, res, path.join(publicDir, 'admin.html'));
+    }
+
+    if (APP_ROUTES.some((re) => re.test(pathname))) {
+      if (!(await getSession(req))) return redirect(res, '/login?next=' + encodeURIComponent(pathname + url.search));
+      return sendFile(req, res, path.join(publicDir, 'app.html'), { csp: true });
+    }
+
+    // Static assets (file names carry no hash, so browsers revalidate them).
+    if (pathname.startsWith('/assets/') || pathname === '/workspace.css') {
+      const file = resolveInside(publicDir, pathname.replace(/^\/+/, ''));
+      if (!file) { res.writeHead(403); res.end('Forbidden'); return; }
+      return sendFile(req, res, file, { cache: pathname.startsWith('/assets/fonts/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    }
+
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...BASE_HEADERS });
+    res.end('Not Found');
+  } catch (error) {
+    console.error('ORVA request error:', error);
+    if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Internal Server Error'); }
+  }
 });
-server.on('error',error=>{console.error('ORVA web server error:',error);process.exit(1);});
-server.listen(port,host,()=>console.log('ORVA web listening on '+host+':'+port));
+
+initModules();
+server.on('error', (error) => { console.error('ORVA web server error:', error); process.exit(1); });
+server.listen(port, host, () => console.log(`ORVA web (${implementedModules.map((m) => m.key).join(', ')}) listening on ${host}:${port}`));
+
+function shutdown(signal) {
+  console.log(`ORVA received ${signal}, shutting down`);
+  server.close(() => closePool().finally(() => process.exit(0)));
+  setTimeout(() => process.exit(0), 8000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

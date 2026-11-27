@@ -1,0 +1,19 @@
+{
+  "comment": "Ordered list of migrations applied by apps/platform/migrate.mjs. Paths are relative to the apps/ directory. Never reorder or edit an applied migration; add a new file instead.",
+  "migrations": [
+    "module/mod-crm/migrations/001_create_leads.sql",
+    "module/mod-crm/migrations/002_create_core_identity.sql",
+    "module/mod-crm/migrations/003_create_crm_records.sql",
+    "module/mod-crm/migrations/004_crm_search_and_pagination.sql",
+    "module/mod-crm/migrations/005_expand_crm_entities.sql",
+    "module/mod-crm/migrations/006_crm_activity_timeline.sql",
+    "module/mod-crm/migrations/007_crm_query_indexes.sql",
+    "module/mod-crm/migrations/008_crm_activity_plan_runs.sql",
+    "module/mod-crm/migrations/009_enterprise_settings.sql",
+    "module/mod-crm/migrations/010_settings_access_control.sql",
+    "platform/migrations/101_platform_foundation.sql",
+    "module/mod-crm/migrations/011_crm_archive_and_quality.sql",
+    "module/mod-crm/migrations/012_crm_backfill_reference_ids.sql",
+    "module/mod-sales/migrations/100_sales_foundation.sql"
+  ]
+}

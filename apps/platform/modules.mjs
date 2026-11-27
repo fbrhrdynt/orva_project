@@ -1,0 +1,20 @@
+// Code-side module registry. The database registry (core.modules) decides
+// which modules exist and who may use them; this file wires the modules that
+// are implemented in this service.
+//
+// A module exports:
+//   key                       module_key in core.modules
+//   handleApi(req,res,path)   returns true when it handled the request
+//   summary(session)          dashboard KPIs for the Console (optional)
+//   search(session, q)        global search results (optional)
+//   init()                    register event subscribers (optional)
+import * as crm from '../module/mod-crm/api/module.mjs';
+import * as sales from '../module/mod-sales/api/module.mjs';
+
+export const implementedModules = [crm, sales];
+
+export function initModules() {
+  for (const m of implementedModules) m.init?.();
+}
+
+export const moduleByKey = (key) => implementedModules.find((m) => m.key === key);
