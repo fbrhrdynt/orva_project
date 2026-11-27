@@ -1,0 +1,97 @@
+/* Settings Center → ORVA Console design system.
+   Loaded after app.css and the page's own styles; maps the legacy Settings
+   Center classes onto the Console look (same top bar, sidebar, cards,
+   buttons, inputs and tables). */
+:root { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; background: var(--bg); --ink: var(--text); --line: var(--border); --accent: var(--blue); --soft: var(--blue-50); }
+body { font-size: 14px; background: var(--bg); }
+
+/* frame */
+#orva-topbar { position: sticky; top: 0; z-index: 40; }
+#orva-topbar .topbar { height: var(--topbar); }
+.layout { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); grid-template-areas: none; min-height: calc(100vh - var(--topbar)); }
+.layout > .sidebar { grid-area: auto; grid-column: 1; grid-row: 1; }
+.layout > main { grid-column: 2; grid-row: 1; min-width: 0; }
+.sidebar { background: var(--surface); color: var(--text); border-right: 1px solid var(--border); padding: 14px 10px 24px; position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar)); overflow: auto; z-index: 20; }
+.sidebar > .brand { display: none !important; }
+.sidebar .orgbox { margin: 6px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.sidebar .orgbox small, .sidebar .navlabel { color: var(--subtle); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sidebar .orgbox select { background: transparent; color: var(--text); font: 650 13px 'Manrope'; margin-top: 4px; outline: none; }
+.sidebar .orgbox select option { color: var(--text); }
+.sidebar .navlabel { padding: 16px 10px 6px; }
+.sidebar .nav button, .sidebar .nav button.sb-link { width: 100%; border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 8px; color: var(--text-2); font: 550 14px 'Manrope'; display: flex; gap: 10px; align-items: center; position: relative; cursor: pointer; }
+.sidebar .nav button:hover { background: var(--surface-2); color: var(--text); }
+.sidebar .nav button.active { background: var(--blue-50); color: var(--blue-700); font-weight: 650; }
+.sidebar .nav button.active::before { content: ''; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--blue); }
+.sidebar .nav button svg { color: var(--subtle); } .sidebar .nav button.active svg { color: var(--blue); }
+.sidebar .sb-group { margin-top: 4px; }
+main { padding: 22px 28px 48px; max-width: 1480px; }
+
+/* page header */
+.heading { margin-bottom: 18px; align-items: flex-start; }
+.eyebrow { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--muted); font-weight: 500; }
+.heading h1 { font-size: 22px; font-weight: 750; letter-spacing: -.01em; margin: 6px 0 4px; }
+.heading .muted { font-size: 14px; }
+.pill { font-size: 11.5px; font-weight: 700; background: var(--slate-bg); color: var(--text-2); border-radius: 999px; padding: 4px 10px; }
+.muted { color: var(--muted); } .small { font-size: 12.5px; color: var(--muted); }
+
+/* cards & stats */
+.stat, .panel, .editor-page { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.panel { padding: 16px 18px; margin-bottom: 16px; }
+.panel h2 { font-size: 14.5px; font-weight: 700; }
+.stats { gap: 16px; margin: 0 0 16px; }
+.stat { padding: 16px 18px; }
+.stat small { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.stat strong { font-size: 24px; font-weight: 750; letter-spacing: -.02em; margin-top: 6px; }
+.two { gap: 16px; }
+.notice { background: var(--blue-50); border: 0; color: var(--blue-700); border-radius: 10px; font-size: 13px; font-weight: 550; }
+.layout .badge { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--green-bg); color: var(--green); }
+.layout .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.layout .badge.off { background: var(--amber-bg); color: var(--amber); }
+
+/* buttons */
+.layout .btn { height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--blue); background: var(--blue); color: #fff; font: 650 13.5px 'Manrope'; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.layout .btn:hover { background: var(--blue-600); border-color: var(--blue-600); }
+.layout .btn.secondary, .layout .btn.outline, .layout .editor-toolbar .back { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); height: 36px; padding: 0 14px; border-radius: 9px; font: 650 13.5px 'Manrope'; }
+.layout .btn.secondary:hover, .layout .btn.outline:hover, .layout .editor-toolbar .back:hover { background: var(--surface-2); }
+.layout .btn.danger, .layout .btn.danger-outline { background: var(--surface); color: var(--red); border: 1px solid #efc2bd; }
+.layout .btn.danger:hover, .layout .btn.danger-outline:hover { background: var(--red-bg); }
+.layout td .btn, .layout .row-actions .btn { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+
+/* forms */
+.layout .field label, .layout .editor-field label { font-size: 12.5px; font-weight: 650; color: var(--text-2); letter-spacing: 0; text-transform: none; }
+.layout .field input, .layout .field select, .layout .field textarea, .layout .editor-field input, .layout .editor-field select, .layout .editor-field textarea {
+  min-height: 38px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font: 14px 'Manrope'; color: var(--text); background: var(--surface); outline: none; }
+.layout .field input:focus, .layout .field select:focus, .layout .field textarea:focus, .layout .editor-field input:focus, .layout .editor-field select:focus, .layout .editor-field textarea:focus { border-color: var(--blue); box-shadow: var(--focus); }
+.layout .editor-help { font-size: 12px; }
+.layout .editor-section { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--subtle); }
+.layout .editor-heading h2 { font-size: 20px; font-weight: 750; }
+.layout .editor-heading p { font-size: 13px; }
+.layout .editor-check, .layout .toggle-field, .layout .radio-choice { font-size: 13px; border-color: var(--border); }
+.toggle-field label { font-size: 13px; }
+
+/* tabs */
+.layout .tabs { gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+.layout .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: 650 13.5px 'Manrope'; padding: 10px 12px; margin-bottom: -1px; }
+.layout .tabs button:hover { color: var(--text); }
+.layout .tabs button.active { background: transparent; color: var(--blue-700); border-bottom-color: var(--blue); }
+
+/* tables */
+.layout table { font-size: 13.5px; }
+.layout th { background: var(--surface-2); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.layout td { color: var(--text); padding: 11px 14px; border-bottom: 1px solid var(--border); }
+.layout tbody tr:hover td { background: #f7f9fd; }
+.tablewrap { border: 1px solid var(--border); border-radius: 10px; }
+.empty { padding: 36px; }
+
+/* toast */
+.toast { background: var(--navy); border-radius: 10px; font-size: 13.5px; font-weight: 550; box-shadow: var(--shadow-lg); z-index: 120; }
+
+/* mobile */
+@media (max-width: 960px) {
+  .layout { display: block; }
+  .sidebar { position: fixed; top: var(--topbar); left: 0; bottom: 0; height: auto; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .2s ease; box-shadow: var(--shadow-lg); padding: 14px 10px; }
+  .sidebar.open { transform: none; }
+  .backdrop.show { display: block; position: fixed; inset: var(--topbar) 0 0 0; background: rgba(15, 21, 34, .36); z-index: 15; }
+  main { padding: 16px 14px 40px; }
+}
+@media (max-width: 650px) { .sidebar { background: var(--surface); color: var(--text); } }

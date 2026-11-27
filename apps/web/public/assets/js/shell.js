@@ -27,30 +27,28 @@ const CONSOLE_NAV = () => [
 ];
 
 // ------------------------------------------------------------- frame
-export function mountFrame(root) {
-  render(root, html`
-    <div class="app" id="app">
-      <header class="topbar">
+/** Top bar markup, shared by the Console and the Settings Center. */
+export function topbarTemplate() {
+  return html`<header class="topbar">
         <button class="tb-btn tb-mobile" data-sb-toggle aria-label="Menu navigasi">${icon('menu')}</button>
         <button class="tb-btn" data-launcher aria-label="Buka menu aplikasi" title="Aplikasi">${icon('grid')}</button>
-        <a class="brand" href="/" aria-label="ORVA beranda">orva<b>.</b></a>
+        <a class="brand" href="/" aria-label="Main Dashboard">orva<b>.</b></a>
         <div class="tb-module" data-tb-module></div>
         <button class="tb-search" data-palette aria-label="Cari aplikasi, menu dan data">${icon('search', 'sm')}<span>Cari aplikasi, menu, dokumen…</span><kbd>Ctrl K</kbd></button>
         <div class="tb-right">
+          <a class="tb-btn" href="/" data-home title="Main Dashboard" aria-label="Main Dashboard">${icon('home')}</a>
           <button class="tb-btn" data-notifications aria-label="Notifikasi" title="Notifikasi">${icon('bell')}<span class="dot hidden" data-unread></span></button>
-          ${state.me.can_manage_settings ? html`<a class="tb-btn" href="/admin" title="Settings Center" aria-label="Settings Center">${icon('settings')}</a>` : ''}
+          ${state.me.can_manage_settings ? html`<a class="tb-btn" href="/admin" data-external title="Settings Center" aria-label="Settings Center">${icon('settings')}</a>` : ''}
           <button class="tb-org" data-user-menu aria-label="Akun dan organisasi"><span class="avatar">${fmt.initials(state.me.user.full_name)}</span>
             <span class="who"><b>${state.me.user.full_name}</b><small>${state.me.organization.name}</small></span>${icon('down', 'sm')}</button>
         </div>
-      </header>
-      <nav class="sidebar" data-sidebar aria-label="Navigasi modul"></nav>
-      <div class="sb-backdrop" data-sb-close></div>
-      <main class="main" id="main" tabindex="-1"></main>
-    </div>`);
-  const app = $('#app');
-  app.addEventListener('click', (e) => {
-    if (e.target.closest('[data-sb-toggle]')) app.classList.toggle('sb-open');
-    else if (e.target.closest('[data-sb-close]') || e.target.closest('.sidebar a')) app.classList.remove('sb-open');
+      </header>`;
+}
+
+/** Wire top bar actions. onToggleSidebar handles the mobile menu button. */
+export function bindTopbar(root, { onToggleSidebar } = {}) {
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sb-toggle]')) onToggleSidebar?.();
     if (e.target.closest('[data-launcher]')) openLauncher();
     if (e.target.closest('[data-palette]')) openPalette();
     if (e.target.closest('[data-notifications]')) openNotifications(e.target.closest('[data-notifications]'));
@@ -61,6 +59,26 @@ export function mountFrame(root) {
   });
   refreshUnread();
   setInterval(refreshUnread, 60000);
+}
+
+/** Navigate inside the SPA when available, otherwise load the page (Settings Center). */
+function go(link, external = false) {
+  if (external || !document.getElementById('app')) location.href = link; else navigate(link);
+}
+
+export function mountFrame(root) {
+  render(root, html`
+    <div class="app" id="app">
+      ${topbarTemplate()}
+      <nav class="sidebar" data-sidebar aria-label="Navigasi modul"></nav>
+      <div class="sb-backdrop" data-sb-close></div>
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>`);
+  const app = $('#app');
+  app.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sb-close]') || e.target.closest('.sidebar a')) app.classList.remove('sb-open');
+  });
+  bindTopbar(app, { onToggleSidebar: () => app.classList.toggle('sb-open') });
 }
 
 /** Update top bar module label and sidebar for the current route. */
@@ -77,6 +95,7 @@ export function setModule(moduleKey) {
   render(sidebar, html`
     ${meta ? html`<div class="sb-head">${moduleIcon(meta, 'sm')}<div><b>${meta.name}</b><small>${meta.description}</small></div></div>`
       : html`<div class="sb-head"><span class="mod-icon c-blue">${icon('home')}</span><div><b>${state.me.organization.name}</b><small>ORVA Workspace</small></div></div>`}
+    ${meta ? html`<div class="sb-group"><a class="sb-link" href="/" data-match="^/$">${icon('home')}<span>Main Dashboard</span></a></div>` : ''}
     ${nav.map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
       ${g.items.map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
   highlightNav();
@@ -118,6 +137,10 @@ export function launcherContent({ inline = false } = {}) {
   for (const c of cats) c.items.sort((a, b) => Number(b.accessible) - Number(a.accessible) || a.sort_order - b.sort_order);
   return html`
     <div class="launcher-search">${icon('search')}<input class="input" data-app-filter placeholder="Cari aplikasi…" aria-label="Cari aplikasi" ${inline ? '' : raw('autofocus')}></div>
+    <div data-section><h3 class="cat-title"><i class="c-blue"></i>Workspace</h3><div class="app-grid">
+      <a class="app-tile" href="/" data-name="main dashboard beranda home ringkasan"><span class="mod-icon c-blue">${icon('home')}</span><div><b>Main Dashboard</b><br><small>Ringkasan seluruh modul ${me.organization.name}</small></div></a>
+      ${me.can_manage_settings ? html`<a class="app-tile" href="/admin" data-external data-name="settings center pengaturan admin users roles"><span class="mod-icon c-slate">${icon('settings')}</span><div><b>Settings Center</b><br><small>Organisasi, user, role, modul & audit</small></div></a>` : ''}
+    </div></div>
     ${favs.length ? html`<div data-section><h3 class="cat-title">${icon('star', 'sm')} Favorit</h3><div class="app-grid">${favs.map(tile)}</div></div>` : ''}
     ${cats.map((c) => html`<div data-section><h3 class="cat-title"><i class="c-${c.color}"></i>${c.label}</h3><div class="app-grid">${c.items.map(tile)}</div></div>`)}
     <p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan. Akses modul aktif diatur per organisasi dan per user di Settings Center.</p>`;
@@ -167,7 +190,7 @@ function menuEntries() {
     out.push({ group: 'Aplikasi', label: m.name, hint: m.description, link: m.route, icon: m.icon });
     for (const g of state.navs[m.module_key] || []) for (const it of g.items) out.push({ group: 'Menu', label: `${m.name} › ${it.label}`, link: it.href, icon: it.icon });
   }
-  out.push({ group: 'Menu', label: 'Dashboard', link: '/', icon: 'home' });
+  out.unshift({ group: 'Menu', label: 'Main Dashboard', hint: 'Ringkasan seluruh modul', link: '/', icon: 'home' });
   if (state.me.can_manage_settings) out.push({ group: 'Menu', label: 'Settings Center', link: '/admin', icon: 'settings', external: true });
   return out;
 }
@@ -190,7 +213,7 @@ export function openPalette() {
       return html`${head}<div class="palette-item ${i === active ? 'active' : ''}" data-i="${i}" role="option"><span class="pi-icon">${icon(r.icon || 'file', 'sm')}</span><span class="ellipsis"><b>${r.label}</b>${r.hint ? html` <span class="muted small">· ${r.hint}</span>` : ''}</span><span class="pi-type">${r.type || ''}</span></div>`; }));
     $('.palette-item.active', box)?.scrollIntoView({ block: 'nearest' });
   };
-  const go = (r) => { close(); if (r.external) location.href = r.link; else navigate(r.link); };
+  const go2 = (r) => { close(); go(r.link, r.external); };
   const searchNow = async () => {
     const q = input.value.trim().toLowerCase();
     const id = ++seq;
@@ -208,12 +231,12 @@ export function openPalette() {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowDown') { active = Math.min(results.length - 1, active + 1); paint(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); paint(); e.preventDefault(); }
-    else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active]); }
+    else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go2(results[active]); }
   };
   document.addEventListener('keydown', onKey);
   input.addEventListener('input', debounce(searchNow, 180));
   overlay.addEventListener('click', close);
-  box.addEventListener('click', (e) => { const it = e.target.closest('[data-i]'); if (it) go(results[Number(it.dataset.i)]); });
+  box.addEventListener('click', (e) => { const it = e.target.closest('[data-i]'); if (it) go2(results[Number(it.dataset.i)]); });
   searchNow();
   input.focus();
 }
@@ -233,10 +256,10 @@ async function openNotifications(anchor) {
   const r = await refreshUnread();
   if (!r) return;
   const items = r.data.slice(0, 8).map((n) => ({ label: n.title, hint: fmt.ago(n.created_at), icon: n.read_at ? 'bell' : 'info', on: !n.read_at,
-    action: async () => { await api(`/api/console/notifications/${n.id}/read`, { method: 'POST', body: {} }).catch(() => {}); refreshUnread(); if (n.link) navigate(n.link); } }));
+    action: async () => { await api(`/api/console/notifications/${n.id}/read`, { method: 'POST', body: {} }).catch(() => {}); refreshUnread(); if (n.link) go(n.link); } }));
   openMenu(anchor, [{ heading: `Notifikasi${r.unread ? ` · ${r.unread} belum dibaca` : ''}` },
     ...(items.length ? items : [{ label: 'Tidak ada notifikasi', icon: 'checkCircle' }]),
-    { sep: true }, { label: 'Lihat semua notifikasi', icon: 'arrow', action: () => navigate('/notifications') }]);
+    { sep: true }, { label: 'Lihat semua notifikasi', icon: 'arrow', action: () => go('/notifications') }]);
 }
 
 // ---------------------------------------------------- user & org menu
