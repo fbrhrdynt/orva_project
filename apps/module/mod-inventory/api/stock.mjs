@@ -195,6 +195,7 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
 
   const remaining = [];
   const doneLines = [];
+  const valueMoves = [];
   let moved = 0;
   for (const l of lines) {
     const demand = Number(l.quantity);
@@ -208,6 +209,7 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
       if (diff > 0) await moveQuant(db, orgId, l.product_id, dst.id, diff, `${l.name} di ${dst.code}`);
       else await moveQuant(db, orgId, l.product_id, dst.id, diff, `${l.name} di ${dst.code}`);
       await insertMove(db, session, op, l, diff > 0 ? src.id : dst.id, diff > 0 ? dst.id : src.id, Math.abs(diff), cost);
+      valueMoves.push({ product_id: l.product_id, sku: l.sku, quantity: Math.abs(diff), direction: diff > 0 ? 'in' : 'out', value: round2(Math.abs(diff) * cost) });
       moved++;
       continue;
     }
@@ -231,7 +233,7 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
     if (src.location_type === 'internal') await moveQuant(db, orgId, l.product_id, src.id, -qty, `${l.name} di ${src.code}`);
     if (dst.location_type === 'internal') await moveQuant(db, orgId, l.product_id, dst.id, qty, `${l.name} di ${dst.code}`);
     await insertMove(db, session, op, l, src.id, dst.id, qty, cost);
-    doneLines.push({ source_line_id: l.source_line_id, product_id: l.product_id, quantity: qty });
+    doneLines.push({ source_line_id: l.source_line_id, product_id: l.product_id, quantity: qty, value: round2(qty * cost) });
     moved++;
   }
   if (!moved && op.operation_type !== 'adjustment') fail(422, 'Isi minimal satu qty selesai.');
@@ -248,6 +250,10 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
   await publish(db, session, `inventory.${op.operation_type}.done`, {
     operation_id: op.id, number: op.number, source_module: op.source_module, source_document_id: op.source_document_id, origin: op.origin,
     lines: doneLines, backorder_id: back?.id || null, link: `/inventory/operations/${op.id}`,
+    operation_type: op.operation_type, partner_name: op.partner_name, done_date: new Date().toISOString().slice(0, 10),
+    // Valuation for accounting: receipts/deliveries use the line values, stock counts the in/out differences.
+    total_value: round2(op.operation_type === 'adjustment' ? 0 : doneLines.reduce((a, l) => a + l.value, 0)),
+    adjustments: valueMoves,
   });
   return { backorder: back };
 }

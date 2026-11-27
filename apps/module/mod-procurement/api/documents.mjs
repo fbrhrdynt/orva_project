@@ -639,6 +639,20 @@ export async function applyInventoryReceipt(client, s, event) {
   await refreshOrderDone(client, s, p.source_document_id);
 }
 
+/** Accounting figures for procurement.bill.posted: goods (stock) vs services/expenses, tax. */
+async function billAccounting(client, bill) {
+  const lines = await getLines(client, 'bill_lines', bill.id);
+  const types = new Map();
+  const ids = lines.map((l) => l.order_line_id).filter(Boolean);
+  if (ids.length) for (const r of (await client.query(`SELECT id, product_type, product_id FROM procurement.order_lines WHERE id = ANY($1::uuid[])`, [ids])).rows) types.set(r.id, r.product_type === 'goods' && r.product_id ? 'goods' : 'service');
+  let goods = 0; let services = 0;
+  for (const l of lines) { if (types.get(l.order_line_id) === 'goods') goods += Number(l.amount_untaxed); else services += Number(l.amount_untaxed); }
+  return {
+    move_type: bill.move_type, bill_date: bill.bill_date, due_date: bill.due_date, supplier_name: bill.supplier_name, supplier_invoice_number: bill.supplier_invoice_number,
+    amount_untaxed: Number(bill.amount_untaxed), amount_tax: Number(bill.amount_tax), goods_amount: round2(goods), service_amount: round2(services),
+  };
+}
+
 // ================================================================== BILLS
 const BILL_OVERDUE = `(b.status = 'posted' AND b.move_type = 'bill' AND b.payment_state IN ('not_paid','partial') AND b.due_date < CURRENT_DATE)`;
 
@@ -725,7 +739,7 @@ export async function billAction(req, url, { id, action }) {
         await logDocEvent(client, s, 'bill', id, 'posted', `Tagihan diposting sebagai ${number}`);
         if (bill.order_id) { await logDocEvent(client, s, 'order', bill.order_id, 'billed', `Tagihan ${number} diposting`); await refreshOrderDone(client, s, bill.order_id); }
         await audit(client, s, { action: 'POST', resourceType: 'procurement.bill', resourceId: id, summary: `Posted bill ${number}`, metadata: { amount_total: Number(bill.amount_total) }, moduleKey: MODULE });
-        await publish(client, s, 'procurement.bill.posted', { bill_id: id, number, supplier_id: bill.supplier_id, amount_total: Number(bill.amount_total), currency: bill.currency, link: `/procurement/bills/${id}` });
+        await publish(client, s, 'procurement.bill.posted', { ...(await billAccounting(client, bill)), bill_id: id, number, supplier_id: bill.supplier_id, amount_total: Number(bill.amount_total), currency: bill.currency, link: `/procurement/bills/${id}` });
         return { data: { id, number } };
       }
       case 'cancel':
@@ -753,6 +767,7 @@ export async function billAction(req, url, { id, action }) {
         await logDocEvent(client, s, 'bill', rows[0].id, 'posted', `Debit note untuk ${bill.number}`);
         if (bill.order_id) await refreshOrderDone(client, s, bill.order_id);
         await audit(client, s, { action: 'REVERSE', resourceType: 'procurement.bill', resourceId: id, summary: `Reversed ${bill.number} with ${number}`, moduleKey: MODULE });
+        await publish(client, s, 'procurement.bill.posted', { ...(await billAccounting(client, { ...bill, id: rows[0].id, move_type: 'debit_note', bill_date: todayIso() })), bill_id: rows[0].id, reversed_bill_id: id, number, supplier_id: bill.supplier_id, amount_total: Number(bill.amount_total), currency: bill.currency, link: `/procurement/bills/${rows[0].id}` });
         return { data: { id, debit_note_id: rows[0].id, number } };
       }
       case 'register_payment': {
@@ -764,14 +779,14 @@ export async function billAction(req, url, { id, action }) {
         const number = await nextNumber(client, s.organization.id, SEQUENCES.payment.key, { prefix: SEQUENCES.payment.prefix });
         const p = await client.query(
           `INSERT INTO procurement.payments(organization_id, number, bill_id, supplier_id, supplier_name, payment_date, amount, currency, method, reference, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, payment_date, method`,
           [s.organization.id, number, id, bill.supplier_id, bill.supplier_name, dateValue(b.payment_date, { label: 'Tanggal bayar' }) || todayIso(), amount, bill.currency,
             oneOf(b.method || 'bank_transfer', ['bank_transfer', 'cash', 'card', 'giro', 'other'], 'Metode'), text(b.reference, { label: 'Referensi', max: 120 }), s.user.id]);
         const left = round2(residual - amount);
         await client.query(`UPDATE procurement.bills SET amount_paid = amount_paid + $2, amount_residual = $3, payment_state = $4, updated_at = now() WHERE id = $1`, [id, amount, left, left <= 0.001 ? 'paid' : 'partial']);
         await logDocEvent(client, s, 'bill', id, 'payment', `Pembayaran ${number} sebesar ${amount.toLocaleString('id-ID')} dicatat`);
         await audit(client, s, { action: 'PAYMENT', resourceType: 'procurement.payment', resourceId: p.rows[0].id, summary: `Paid ${number} for ${bill.number}`, metadata: { amount }, moduleKey: MODULE });
-        await publish(client, s, 'procurement.payment.registered', { number, bill_id: id, supplier_id: bill.supplier_id, amount, currency: bill.currency, link: `/procurement/bills/${id}` });
+        await publish(client, s, 'procurement.payment.registered', { number, payment_id: p.rows[0].id, payment_date: p.rows[0].payment_date, method: p.rows[0].method, supplier_name: bill.supplier_name, bill_number: bill.number, bill_id: id, supplier_id: bill.supplier_id, amount, currency: bill.currency, link: `/procurement/bills/${id}` });
         return { data: { id, payment_id: p.rows[0].id, number } };
       }
       default: fail(404, 'Aksi tidak dikenal.');
@@ -809,6 +824,7 @@ export async function cancelPayment(req, url, { id }) {
       [bill.id, paid, round2(Number(bill.amount_residual) + Number(p.amount)), paid <= 0.001 ? 'not_paid' : 'partial']);
     await logDocEvent(client, s, 'bill', bill.id, 'payment_cancelled', `Pembayaran ${p.number} dibatalkan: ${reason}`);
     await audit(client, s, { action: 'CANCEL', resourceType: 'procurement.payment', resourceId: id, summary: `Cancelled payment ${p.number}`, moduleKey: MODULE });
+    await publish(client, s, 'procurement.payment.cancelled', { payment_id: id, number: p.number, reason, link: `/procurement/bills/${bill.id}` });
     return { data: { id } };
   });
 }

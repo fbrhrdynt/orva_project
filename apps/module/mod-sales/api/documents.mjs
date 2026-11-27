@@ -14,6 +14,14 @@ import {
 const QUOTATION_STATUS_SQL = `CASE WHEN q.status IN ('draft','pending_approval','approved','sent') AND q.valid_until < CURRENT_DATE THEN 'expired' ELSE q.status END`;
 const EPS = 0.00005;
 
+/** Accounting figures carried by sales.invoice.posted (Finance books from the event, not from sales tables). */
+function invoiceAccounting(inv) {
+  return {
+    move_type: inv.move_type, invoice_date: inv.invoice_date, due_date: inv.due_date, customer_name: inv.customer_name,
+    amount_untaxed: Number(inv.amount_untaxed), amount_tax: Number(inv.amount_tax),
+  };
+}
+
 function eventPayload(kind, doc, extra = {}) {
   const labels = { quotation: 'Quotation', order: 'Sales Order', invoice: doc.move_type === 'credit_note' ? 'Credit Note' : 'Invoice' };
   const paths = { quotation: 'quotations', order: 'orders', invoice: 'invoices' };
@@ -646,7 +654,7 @@ export async function invoiceAction(req, url, { id, action }) {
           await refreshOrderDone(client, s, inv.order_id);
         }
         await audit(client, s, { action: 'POST', resourceType: 'sales.invoice', resourceId: id, summary: `Posted invoice ${number}`, metadata: { amount_total: Number(inv.amount_total) }, moduleKey: MODULE });
-        await publish(client, s, 'sales.invoice.posted', eventPayload('invoice', rows[0], { invoice_id: id, status_label: 'diposting' }));
+        await publish(client, s, 'sales.invoice.posted', eventPayload('invoice', rows[0], { invoice_id: id, status_label: 'diposting', ...invoiceAccounting(rows[0]) }));
         return { data: { id, number } };
       }
       case 'cancel': {
@@ -680,6 +688,7 @@ export async function invoiceAction(req, url, { id, action }) {
         await logDocEvent(client, s, 'invoice', credit.id, 'posted', `Credit note untuk ${inv.number}`, { reversed_invoice_id: id });
         if (inv.order_id) { await logDocEvent(client, s, 'order', inv.order_id, 'credit_note', `Credit note ${number} untuk ${inv.number}`); await refreshOrderDone(client, s, inv.order_id); }
         await audit(client, s, { action: 'REVERSE', resourceType: 'sales.invoice', resourceId: id, summary: `Reversed ${inv.number} with ${number}`, moduleKey: MODULE });
+        await publish(client, s, 'sales.invoice.posted', eventPayload('invoice', credit, { invoice_id: credit.id, reversed_invoice_id: id, status_label: 'diposting', ...invoiceAccounting(credit) }));
         return { data: { id, credit_note_id: credit.id, number } };
       }
       case 'register_payment': {
@@ -702,7 +711,7 @@ export async function invoiceAction(req, url, { id, action }) {
         await logDocEvent(client, s, 'invoice', id, 'payment', `Pembayaran ${number} sebesar ${amount.toLocaleString('id-ID')} dicatat`, { payment_id: p.rows[0].id });
         await logDocEvent(client, s, 'payment', p.rows[0].id, 'created', `Pembayaran untuk ${inv.number}`);
         await audit(client, s, { action: 'PAYMENT', resourceType: 'sales.payment', resourceId: p.rows[0].id, summary: `Registered payment ${number} for ${inv.number}`, metadata: { amount }, moduleKey: MODULE });
-        await publish(client, s, 'sales.payment.registered', { number, invoice_id: id, invoice_number: inv.number, customer_id: inv.customer_id, amount, currency: inv.currency, link: `/sales/invoices/${id}` });
+        await publish(client, s, 'sales.payment.registered', { number, payment_id: p.rows[0].id, payment_date: paymentDate, method, customer_name: inv.customer_name, invoice_id: id, invoice_number: inv.number, customer_id: inv.customer_id, amount, currency: inv.currency, link: `/sales/invoices/${id}` });
         return { data: { id, payment_id: p.rows[0].id, number } };
       }
       default:
@@ -748,6 +757,7 @@ export async function cancelPayment(req, url, { id }) {
     await logDocEvent(client, s, 'invoice', inv.id, 'payment_cancelled', `Pembayaran ${p.number} dibatalkan: ${reason}`);
     await logDocEvent(client, s, 'payment', id, 'cancelled', `Dibatalkan: ${reason}`);
     await audit(client, s, { action: 'CANCEL', resourceType: 'sales.payment', resourceId: id, summary: `Cancelled payment ${p.number}`, metadata: { amount: Number(p.amount) }, moduleKey: MODULE });
+    await publish(client, s, 'sales.payment.cancelled', { payment_id: id, number: p.number, reason, link: `/sales/invoices/${inv.id}` });
     return { data: { id } };
   });
 }
