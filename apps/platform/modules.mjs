@@ -10,8 +10,9 @@
 //   init()                    register event subscribers (optional)
 import * as crm from '../module/mod-crm/api/module.mjs';
 import * as sales from '../module/mod-sales/api/module.mjs';
+import * as inventory from '../module/mod-inventory/api/module.mjs';
 
-export const implementedModules = [crm, sales];
+export const implementedModules = [crm, sales, inventory];
 
 export function initModules() {
   for (const m of implementedModules) m.init?.();

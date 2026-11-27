@@ -23,6 +23,23 @@ function eventPayload(kind, doc, extra = {}) {
   };
 }
 
+/** Payload for sales.order.confirmed: header plus lines, so other modules never read sales tables. */
+async function orderConfirmedPayload(client, order, extra) {
+  const lines = await getLines(client, 'order_lines', order.id);
+  return eventPayload('order', order, {
+    ...extra, customer_name: order.customer_name, order_date: order.order_date, commitment_date: order.commitment_date,
+    lines: lines.map((l) => ({ order_line_id: l.id, product_id: l.product_id, description: l.description, quantity: Number(l.quantity), uom_name: l.uom_name })),
+  });
+}
+
+/** True when the organization runs Inventory: goods are then delivered through Inventory operations. */
+export async function inventoryEnabled(db, orgId) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM core.organization_modules om JOIN core.modules m USING (module_key)
+      WHERE om.organization_id = $1 AND om.module_key = 'inventory' AND om.enabled AND m.status = 'available'`, [orgId]);
+  return rows.length > 0;
+}
+
 async function lockDoc(client, table, id, orgId, label) {
   requireUuid(id, label);
   const { rows } = await client.query(`SELECT * FROM sales.${table} WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [id, orgId]);
@@ -240,7 +257,7 @@ export async function quotationAction(req, url, { id, action }) {
         await logDocEvent(client, s, 'quotation', id, 'confirmed', `Dikonfirmasi menjadi Sales Order ${order.number}`, { order_id: order.id });
         await logDocEvent(client, s, 'order', order.id, 'created', `Sales Order dibuat dari quotation ${q.number}`, { quotation_id: id });
         await audit(client, s, { action: 'CONFIRM', resourceType: 'sales.order', resourceId: order.id, summary: `Confirmed ${q.number} as ${order.number}`, moduleKey: MODULE });
-        await publish(client, s, 'sales.order.confirmed', eventPayload('order', order, { order_id: order.id, quotation_id: id }));
+        await publish(client, s, 'sales.order.confirmed', await orderConfirmedPayload(client, order, { order_id: order.id, quotation_id: id }));
         return { data: { id, order_id: order.id, order_number: order.number } };
       }
       case 'mark_rejected': {
@@ -368,10 +385,13 @@ export async function getOrder(req, url, { id }) {
                  WHERE i.order_id = $1 AND i.status = 'draft' GROUP BY 1`, [id]),
   ]);
   const draftQty = new Map(drafted.rows.map((r) => [r.order_line_id, Number(r.qty)]));
+  const types = new Map((await pool.query(`SELECT id, product_type FROM sales.products WHERE organization_id = $1 AND id = ANY($2::uuid[])`,
+    [s.organization.id, lines.map((l) => l.product_id).filter(Boolean)])).rows.map((r) => [r.id, r.product_type]));
+  const viaInventory = await inventoryEnabled(pool, s.organization.id);
   return {
     data: {
-      ...order,
-      lines: lines.map((l) => ({ ...l, qty_to_deliver: Math.max(0, Number(l.quantity) - Number(l.qty_delivered)), qty_to_invoice: Math.max(0, Number(l.quantity) - Number(l.qty_invoiced) - (draftQty.get(l.id) || 0)) })),
+      ...order, inventory_enabled: viaInventory,
+      lines: lines.map((l) => ({ ...l, product_type: types.get(l.product_id) || null, delivered_by_inventory: viaInventory && types.get(l.product_id) === 'goods', qty_to_deliver: Math.max(0, Number(l.quantity) - Number(l.qty_delivered)), qty_to_invoice: Math.max(0, Number(l.quantity) - Number(l.qty_invoiced) - (draftQty.get(l.id) || 0)) })),
       deliveries: deliveries.rows, invoices: invoices.rows, events, status_label: STATUS_LABELS.order[order.status],
     },
   };
@@ -403,7 +423,7 @@ export async function createDirectOrder(req) {
     await replaceLines(client, 'order_lines', order.id, lines, ['qty_delivered', 'qty_invoiced']);
     await logDocEvent(client, s, 'order', order.id, 'created', `Sales Order dibuat langsung: ${directReason}`);
     await audit(client, s, { action: 'CREATE', resourceType: 'sales.order', resourceId: order.id, summary: `Created direct sales order ${number}`, moduleKey: MODULE });
-    await publish(client, s, 'sales.order.confirmed', eventPayload('order', order, { order_id: order.id }));
+    await publish(client, s, 'sales.order.confirmed', await orderConfirmedPayload(client, order, { order_id: order.id }));
     return { status: 201, body: { data: { id: order.id, number } } };
   });
 }
@@ -477,9 +497,14 @@ export async function orderAction(req, url, { id, action }) {
           .map((x) => ({ order_line_id: x.order_line_id, quantity: decimal(x.quantity, { label: 'Qty kirim', min: 0, max: 1e9 }) }))
           .filter((x) => x.quantity > 0);
         if (!items.length) fail(422, 'Isi minimal satu kuantitas yang dikirim.');
+        const viaInventory = await inventoryEnabled(client, s.organization.id);
+        const goods = viaInventory ? new Set((await client.query(
+          `SELECT id FROM sales.products WHERE organization_id = $1 AND product_type = 'goods' AND id = ANY($2::uuid[])`,
+          [s.organization.id, [...lines.values()].map((l) => l.product_id).filter(Boolean)])).rows.map((r) => r.id)) : new Set();
         for (const it of items) {
           const l = lines.get(it.order_line_id);
           if (!l) fail(422, 'Baris Sales Order tidak valid.');
+          if (goods.has(l.product_id)) fail(409, `"${l.description}" adalah barang stok: pengirimannya divalidasi lewat Delivery Order di modul Inventory.`);
           const remaining = Number(l.quantity) - Number(l.qty_delivered);
           if (it.quantity > remaining + EPS) fail(422, `Qty kirim untuk "${l.description}" melebihi sisa (${remaining}).`);
         }
@@ -513,6 +538,7 @@ export async function orderAction(req, url, { id, action }) {
         await client.query(`UPDATE sales.orders SET status = 'cancelled', status_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`, [id, reason, s.user.id]);
         await logDocEvent(client, s, 'order', id, 'cancelled', `Dibatalkan: ${reason}`);
         await audit(client, s, { action: 'CANCEL', resourceType: 'sales.order', resourceId: id, summary: `Cancelled sales order ${o.number}`, moduleKey: MODULE });
+        await publish(client, s, 'sales.order.cancelled', { order_id: id, number: o.number, reason });
         return { data: { id } };
       }
       default:
@@ -749,3 +775,29 @@ export async function lookupSalespeople(req) {
 }
 
 export { can };
+
+/**
+ * Inventory validated a delivery for a sales order: record it as a Sales
+ * delivery (same number) and update delivered quantities.
+ */
+export async function applyInventoryDelivery(client, s, event) {
+  const p = event.payload;
+  if (p.source_module !== 'sales' || !p.source_document_id) return;
+  const o = await client.query(`SELECT id, number, status FROM sales.orders WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [p.source_document_id, s.organization.id]);
+  if (!o.rowCount) return;
+  const items = (p.lines || []).filter((l) => l.source_line_id && Number(l.quantity) > 0);
+  if (!items.length) return;
+  const d = await client.query(
+    `INSERT INTO sales.deliveries(organization_id, number, order_id, delivery_date, reference, notes, created_by)
+     VALUES ($1, $2, $3, CURRENT_DATE, $4, $5, $6) ON CONFLICT (organization_id, number) DO NOTHING RETURNING id`,
+    [s.organization.id, p.number, o.rows[0].id, 'Inventory', `Delivery Order ${p.number} divalidasi di Inventory`, s.user.id]);
+  if (!d.rowCount) return; // already applied
+  for (const it of items) {
+    const line = await client.query(`SELECT id FROM sales.order_lines WHERE id = $1 AND document_id = $2`, [it.source_line_id, o.rows[0].id]);
+    if (!line.rowCount) continue;
+    await client.query(`INSERT INTO sales.delivery_lines(delivery_id, order_line_id, quantity) VALUES ($1, $2, $3)`, [d.rows[0].id, it.source_line_id, it.quantity]);
+    await client.query(`UPDATE sales.order_lines SET qty_delivered = qty_delivered + $2 WHERE id = $1`, [it.source_line_id, it.quantity]);
+  }
+  await logDocEvent(client, s, 'order', o.rows[0].id, 'delivered', `Pengiriman ${p.number} divalidasi di Inventory`, { operation_id: p.operation_id });
+  await refreshOrderDone(client, s, o.rows[0].id);
+}

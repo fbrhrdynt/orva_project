@@ -441,7 +441,7 @@ export async function orderView(el, id) {
   let d;
   try { d = (await api(`/api/sales/orders/${id}`)).data; } catch (e) { render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Sales Orders', href: '/sales/orders' }), title: 'Sales Order' })}<div class="card">${errorState(e.message, false)}</div></div>`); return; }
   const upd = can(M, 'update');
-  const toDeliver = d.lines.some((l) => l.qty_to_deliver > 0);
+  const toDeliver = d.lines.some((l) => l.qty_to_deliver > 0 && !l.delivered_by_inventory);
   const toInvoice = d.lines.some((l) => l.qty_to_invoice > 0);
   const A = [];
   if (d.status !== 'cancelled' && upd && toDeliver) A.push(html`<button class="btn" data-deliver>${icon('truck', 'sm')} Catat pengiriman</button>`);
@@ -459,6 +459,7 @@ export async function orderView(el, id) {
           <dl class="kv"><dt>Tanggal order</dt><dd>${fmt.date(d.order_date)}</dd><dt>Komitmen kirim</dt><dd>${fmt.date(d.commitment_date)}</dd><dt>Payment term</dt><dd>${d.payment_term_name || '—'}</dd><dt>Salesperson</dt><dd>${d.salesperson_name || '—'}</dd></dl></div></div>
         ${linesTable(d.lines, d.currency, { extra: [{ label: 'Terkirim', render: (l) => fmt.qty(l.qty_delivered) }, { label: 'Tertagih', render: (l) => fmt.qty(l.qty_invoiced) }] })}${totalsBlock(d)}
       </div>
+      ${d.inventory_enabled && canUse('inventory') ? html`<div class="card"><div class="card-head"><div><h3>Delivery Order (Inventory)</h3><p>Barang stok dikirim dan divalidasi di modul Inventory</p></div></div><div class="card-body flush" data-dos><p class="muted small" style="padding:14px 18px;margin:0">Memuat…</p></div></div>` : ''}
       <div class="card"><div class="card-head"><h3>Pengiriman</h3></div><div class="card-body flush">${d.deliveries.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>No.</th><th>Tanggal</th><th>Referensi</th><th>Oleh</th></tr></thead><tbody>${d.deliveries.map((x) => html`<tr><td><b>${x.number}</b></td><td>${fmt.date(x.delivery_date)}</td><td>${x.reference || '—'}</td><td>${x.created_by_name || '—'}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada pengiriman.</p>`}</div></div>
       <div class="card"><div class="card-head"><h3>Invoice</h3></div><div class="card-body flush">${d.invoices.length ? html`<div class="table-wrap"><table class="data"><tbody>${d.invoices.map((i) => html`<tr class="clickable" data-href="/sales/invoices/${i.id}"><td><b>${i.number || 'Draft'}</b><div class="secondary-text">${i.move_type === 'credit_note' ? 'Credit note' : 'Invoice'}</div></td><td>${fmt.date(i.invoice_date)}</td><td>${i.status === 'posted' ? statusBadge(i.payment_state, PAY[i.payment_state]) : statusBadge(i.status, i.status === 'draft' ? 'Draft' : 'Dibatalkan')}</td><td class="num">${money(i.amount_total, d.currency)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada invoice.</p>`}</div></div>
       </div>
@@ -471,6 +472,11 @@ export async function orderView(el, id) {
       </div>
     </div></div>`);
   bindRowLinks(el);
+  const dos = $('[data-dos]', el);
+  if (dos) {
+    api('/api/inventory/operations' + qs({ source_document_id: id, limit: 20 })).then((r) => render(dos, r.data.length ? html`<div class="table-wrap"><table class="data"><tbody>${r.data.map((o) => html`<tr class="clickable" data-href="/inventory/operations/${o.id}"><td><b>${o.number}</b>${o.backorder_of_number ? html`<div class="secondary-text">Backorder ${o.backorder_of_number}</div>` : ''}</td><td>${o.source_code} → ${o.destination_code}</td><td>${fmt.date(o.done_at || o.scheduled_date)}</td><td>${statusBadge(o.status === 'ready' ? 'sent' : o.status === 'done' ? 'done' : o.status, { draft: 'Draft', ready: 'Siap dikirim', done: 'Terkirim', cancelled: 'Dibatalkan' }[o.status])}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="muted small" style="padding:14px 18px;margin:0">Tidak ada barang stok pada order ini.</p>`)).catch(() => render(dos, html`<p class="muted small" style="padding:14px 18px;margin:0">Data Inventory tidak dapat dimuat.</p>`));
+  }
   const reload = () => orderView(el, id);
   $('[data-info]', el)?.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.currentTarget;
@@ -482,7 +488,7 @@ export async function orderView(el, id) {
     if (ok) { try { await act(`/api/sales/orders/${id}/actions/cancel`, { reason: ok.reason }, 'Sales Order dibatalkan'); reload(); } catch (err) { toastError(err); } }
   });
   $('[data-deliver]', el)?.addEventListener('click', () => {
-    const lines = d.lines.filter((l) => l.qty_to_deliver > 0);
+    const lines = d.lines.filter((l) => l.qty_to_deliver > 0 && !l.delivered_by_inventory);
     const m = openModal({ title: 'Catat pengiriman', wide: true,
       body: html`<div class="form-grid" style="margin-bottom:14px"><div class="field"><label>Tanggal kirim</label><input class="input" type="date" name="delivery_date" value="${today()}"></div><div class="field"><label>Referensi (surat jalan / resi)</label><input class="input" name="reference" maxlength="120"></div></div>
         <div class="table-wrap"><table class="data"><thead><tr><th>Produk</th><th class="num">Dipesan</th><th class="num">Sisa</th><th class="num" style="width:140px">Dikirim sekarang</th></tr></thead><tbody>${lines.map((l) => html`<tr><td>${l.description}</td><td class="num">${fmt.qty(l.quantity)}</td><td class="num">${fmt.qty(l.qty_to_deliver)}</td><td><input class="input sm num" type="number" min="0" max="${l.qty_to_deliver}" step="any" data-line="${l.id}" value="${l.qty_to_deliver}"></td></tr>`)}</tbody></table></div>

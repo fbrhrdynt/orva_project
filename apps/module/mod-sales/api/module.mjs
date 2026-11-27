@@ -6,6 +6,8 @@ import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import { MODULE, ownScope } from './common.mjs';
 import * as md from './masterdata.mjs';
 import * as doc from './documents.mjs';
+import { subscribe } from '../../../platform/lib/audit.mjs';
+export { contract } from './contract.mjs';
 
 export const key = MODULE;
 
@@ -158,4 +160,8 @@ export async function search(session, q) {
         WHERE organization_id = $1 AND active AND (name ILIKE '%' || $2 || '%' OR sku ILIKE '%' || $2 || '%')
      ) r ORDER BY updated_at DESC LIMIT 15`, [session.organization.id, q]);
   return rows.map((r) => ({ module_key: key, type: r.type, label: r.label, hint: r.hint, link: r.link }));
+}
+
+export function init() {
+  subscribe('inventory.delivery.done', doc.applyInventoryDelivery);
 }

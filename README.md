@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`).
 
 ## Layout
 
@@ -22,7 +22,8 @@ apps/
     modules.mjs        modules implemented in this service
   module/
     mod-crm/           CRM: api/ (module.mjs, entities.mjs), migrations/
-    mod-sales/         Sales: api/ (module, masterdata, documents, common), migrations/
+    mod-sales/         Sales: api/ (module, masterdata, documents, common, contract), migrations/
+    mod-inventory/     Inventory: api/ (module, stock), migrations/
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
 ```
@@ -38,8 +39,11 @@ tests/                 API integration tests (node:test)
 - **Tenant isolation.** Every query is scoped to the session's active organization.
 - **Integration by contract.** Modules never query another module's tables.
   Sales reads customers through `mod-crm` `contract`, and modules react to each
-  other through domain events (`core.domain_events`, e.g. `sales.order.confirmed`
-  wins the CRM opportunity).
+  other through domain events (`core.domain_events`): `sales.order.confirmed`
+  wins the CRM opportunity and creates an Inventory delivery order;
+  `inventory.delivery.done` updates delivered quantities on the sales order;
+  `sales.order.cancelled` cancels open deliveries. Inventory reads products
+  through the Sales `contract` (catalog stays in Sales for now).
 - **Auditability.** Important changes write `core.admin_audit_events` and the
   document history (CRM timeline, `sales.document_events`).
 - **No silent changes to posted documents.** Sent quotations are revised,
@@ -76,7 +80,8 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Settings Center (organizations, users, roles, modules, currencies, SMTP, audit) | Existing (owner only; legacy UI) |
 | CRM (leads, pipeline, customers, contacts, activities, plans, reporting) | Existing |
 | Sales (catalog, quotations + approval/revision, orders, deliveries, invoices, credit notes, payments, reports) | Existing |
+| Inventory (warehouses, locations, stock levels, receipts, delivery orders from Sales, transfers, stock counts, backorders, moving-average valuation, reorder rules, stock ledger) | Existing |
 | Email sending (quotations/invoices) | Planned — SMTP transport not implemented |
 | Pricelists, sales returns, multi-currency documents | Planned |
-| Other modules (Finance, Procurement, Inventory, HR, Projects, …) | Planned |
+| Other modules (Finance, Procurement, HR, Projects, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

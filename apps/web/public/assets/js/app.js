@@ -5,6 +5,7 @@ import { errorState } from './components.js';
 import * as home from './views/home.js';
 import * as crm from './views/crm.js';
 import * as sales from './views/sales.js';
+import * as inventory from './views/inventory.js';
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
 function guard(moduleKey, view, action = 'read') {
@@ -29,6 +30,7 @@ route('/apps', consoleView(home.apps));
 route('/notifications', consoleView(home.notifications));
 crm.routes(route, guard);
 sales.routes(route, guard);
+inventory.routes(route, guard);
 
 let renderSeq = 0;
 async function renderRoute() {
