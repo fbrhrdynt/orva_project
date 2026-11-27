@@ -6,7 +6,7 @@ import { audit, subscribe } from '../../../platform/lib/audit.mjs';
 import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import {
   MODULE, TYPES, round4, ensureDefaults, defaultRoute, getLocation, assertRoute, resolveProducts, stockLevels, insertOperation,
-  replaceOperationLines, logOpEvent, validateOperation, onSalesOrderConfirmed, onSalesOrderCancelled, catalog,
+  replaceOperationLines, logOpEvent, validateOperation, onSalesOrderConfirmed, onSalesOrderCancelled, onPurchaseOrderConfirmed, onPurchaseOrderCancelled, catalog,
 } from './stock.mjs';
 
 export const key = MODULE;
@@ -314,6 +314,7 @@ async function operationAction(req, url, { id, action }) {
     if (action === 'cancel') {
       if (!['draft', 'ready'].includes(op.status)) fail(409, 'Operasi yang sudah selesai tidak dapat dibatalkan.');
       if (op.source_module === 'sales') fail(409, 'Delivery Order dari Sales dibatalkan dengan membatalkan Sales Order-nya.');
+      if (op.source_module === 'procurement') fail(409, 'Penerimaan dari Purchase Order dibatalkan dengan membatalkan Purchase Order-nya.');
       const reason = text(b.reason, { label: 'Alasan', max: 500, required: true });
       await client.query(`UPDATE inventory.operations SET status = 'cancelled', status_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`, [id, reason, s.user.id]);
       await logOpEvent(client, s, id, 'cancelled', `Dibatalkan: ${reason}`);
@@ -454,7 +455,14 @@ export function init() {
     await onSalesOrderConfirmed(client, session, event);
   });
   subscribe('sales.order.cancelled', onSalesOrderCancelled);
+  subscribe('procurement.order.confirmed', async (client, session, event) => {
+    if (!(await enabledFor(client, session.organization.id))) return;
+    await onPurchaseOrderConfirmed(client, session, event);
+  });
+  subscribe('procurement.order.cancelled', onPurchaseOrderCancelled);
 }
+
+export { contract } from './stock.mjs';
 
 /** Inventory reacts for organizations that run it, even if the acting user has no Inventory access. */
 async function enabledFor(db, orgId) {

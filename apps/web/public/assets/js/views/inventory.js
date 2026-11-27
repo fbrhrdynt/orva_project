@@ -50,12 +50,16 @@ export async function overview(el) {
           <td><span class="primary-text">${x.number}</span><div class="secondary-text">${TYPES[x.operation_type].label}${x.origin ? ' · ' + x.origin : ''}</div></td><td>${x.partner_name || '—'}</td>
           <td class="nowrap">${fmt.date(x.scheduled_date)}</td><td>${opBadge(x)}</td></tr>`)}</tbody></table></div>`
           : emptyState({ icon: 'checkCircle', title: 'Semua operasi sudah diproses' })}</div></div>
-      <div class="card"><div class="card-head"><div><h3>Perlu dipesan ulang</h3><p>Stok perkiraan di bawah minimum</p></div><a class="btn sm ghost" href="/inventory/stock?low=1">Semua</a></div>
+      <div class="card"><div class="card-head"><div><h3>Perlu dipesan ulang</h3><p>Stok perkiraan di bawah minimum</p></div><div class="row">${low.data.length && canUse('procurement') && can('procurement', 'create') ? html`<button class="btn sm primary" data-reorder>${icon('plus', 'sm')} Buat PR</button>` : ''}<a class="btn sm ghost" href="/inventory/stock?low=1">Semua</a></div></div>
         <div class="card-body flush">${low.data.length ? html`<ul class="list-plain">${low.data.map((p) => html`<li><a class="li-link" href="/inventory/stock/${p.product_id}"><span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${p.name}</b><span class="muted small">${p.sku} · min ${fmt.qty(p.min_quantity)}</span></span>
           <span class="small nowrap" style="text-align:right"><b style="color:var(--amber)">${qty(p.forecast, p.uom_name)}</b><br><span class="muted">pesan ${fmt.qty(p.suggested_order)}</span></span></a></li>`)}</ul>`
           : html`<p class="muted small" style="padding:14px 18px;margin:0">Tidak ada produk di bawah minimum. Atur stok minimum di halaman stok produk.</p>`}</div></div>
     </div>`);
   el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-href]'); if (tr) navigate(tr.dataset.href); });
+  $('[data-reorder]', el)?.addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const r = await api('/api/procurement/requisitions/from-reorder', { method: 'POST', body: {} });
+    toast(`${r.data.number} dibuat`); navigate(`/procurement/requisitions/${r.data.id}`);
+  }));
 }
 
 // ------------------------------------------------------------------- stock
@@ -280,10 +284,12 @@ export async function operation(el, id) {
   if (open && !d.source_module && can(M, 'update')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
   const steps = [{ key: 'draft', label: 'Draft' }, { key: 'ready', label: 'Siap' }, { key: 'done', label: 'Selesai' }];
   const idx = steps.findIndex((s) => s.key === d.status);
-  const sourceLink = d.source_module === 'sales' && canUse('sales') ? html`<a href="/sales/orders/${d.source_document_id}">${d.origin}</a>` : d.origin || '—';
+  const sourceLink = d.source_module === 'sales' && canUse('sales') ? html`<a href="/sales/orders/${d.source_document_id}">${d.origin}</a>`
+    : d.source_module === 'procurement' && canUse('procurement') ? html`<a href="/procurement/orders/${d.source_document_id}">${d.origin}</a>` : d.origin || '—';
   render(el, html`<div class="page">
     ${pageHeader({ crumbs: crumbs({ label: t.plural, href: `/inventory/${t.path}` }, { label: d.number }), title: d.number, description: `${t.label}${d.partner_name ? ' · ' + d.partner_name : ''}${d.origin ? ' · ' + d.origin : ''}`, actions: html`${A}` })}
     ${d.status === 'cancelled' ? html`<div class="callout red" style="margin-bottom:14px">${icon('xCircle', 'sm')} Dibatalkan: ${d.status_reason}</div>` : ''}
+    ${d.source_module === 'procurement' && open ? html`<div class="callout" style="margin-bottom:14px">${icon('info', 'sm')} Dibuat otomatis dari Purchase Order ${d.origin}, dinilai pada harga PO. Saat divalidasi, qty diterima di PO ikut diperbarui.</div>` : ''}
     ${d.source_module === 'sales' && open ? html`<div class="callout" style="margin-bottom:14px">${icon('info', 'sm')} Dibuat otomatis dari Sales Order ${d.origin}. Saat divalidasi, qty terkirim di Sales Order ikut diperbarui.</div>` : ''}
     ${isCount && open && !can(M, 'approve') ? html`<div class="callout amber" style="margin-bottom:14px">${icon('lock', 'sm')} Stock opname mengubah nilai persediaan; validasi hanya oleh pengguna dengan izin persetujuan (approve).</div>` : ''}
     <div class="grid g-main">

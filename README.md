@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`).
 
 ## Layout
 
@@ -24,6 +24,7 @@ apps/
     mod-crm/           CRM: api/ (module.mjs, entities.mjs), migrations/
     mod-sales/         Sales: api/ (module, masterdata, documents, common, contract), migrations/
     mod-inventory/     Inventory: api/ (module, stock), migrations/
+    mod-procurement/   Procurement: api/ (module, documents, common), migrations/
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
 ```
@@ -42,8 +43,12 @@ tests/                 API integration tests (node:test)
   other through domain events (`core.domain_events`): `sales.order.confirmed`
   wins the CRM opportunity and creates an Inventory delivery order;
   `inventory.delivery.done` updates delivered quantities on the sales order;
-  `sales.order.cancelled` cancels open deliveries. Inventory reads products
-  through the Sales `contract` (catalog stays in Sales for now).
+  `sales.order.cancelled` cancels open deliveries; `procurement.order.confirmed`
+  creates an Inventory receipt at the PO price and `inventory.receipt.done`
+  updates received quantities on the PO; `procurement.order.cancelled` (also on
+  PO revision) cancels open receipts. Inventory and Procurement read products
+  and taxes through the Sales `contract`; Procurement reads reorder
+  suggestions through the Inventory `contract`.
 - **Auditability.** Important changes write `core.admin_audit_events` and the
   document history (CRM timeline, `sales.document_events`).
 - **No silent changes to posted documents.** Sent quotations are revised,
@@ -81,7 +86,9 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | CRM (leads, pipeline, customers, contacts, activities, plans, reporting) | Existing |
 | Sales (catalog, quotations + approval/revision, orders, deliveries, invoices, credit notes, payments, reports) | Existing |
 | Inventory (warehouses, locations, stock levels, receipts, delivery orders from Sales, transfers, stock counts, backorders, moving-average valuation, reorder rules, stock ledger) | Existing |
+| Procurement (suppliers, purchase requisitions with approval, RFQs and offer comparison, purchase orders with value-based approval and revisions, goods receipts via Inventory, service receipts, supplier bills matched to received quantities, debit notes, supplier payments, supplier performance, AP aging, reorder-based requisitions) | Existing |
 | Email sending (quotations/invoices) | Planned — SMTP transport not implemented |
 | Pricelists, sales returns, multi-currency documents | Planned |
-| Other modules (Finance, Procurement, HR, Projects, …) | Planned |
+| Purchase returns, purchase contracts, budget checks | Planned |
+| Other modules (Finance, HR, Projects, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

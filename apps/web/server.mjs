@@ -33,7 +33,7 @@ const BASE_HEADERS = {
 const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
 
 // Client-side routes rendered by the Console SPA (deep links and refresh work).
-const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/, /^\/inventory(\/.*)?$/];
+const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/, /^\/inventory(\/.*)?$/, /^\/procurement(\/.*)?$/];
 const LEGACY_REDIRECTS = { '/dashboard': '/', '/index.html': '/', '/home': '/' };
 
 function resolveInside(base, relative) {

@@ -296,4 +296,44 @@ export async function onSalesOrderCancelled(db, session, event) {
   for (const r of rows) await logOpEvent(db, session, r.id, 'cancelled', `Dibatalkan karena Sales Order ${event.payload.number} dibatalkan`);
 }
 
+/** procurement.order.confirmed → a ready Receipt for the stockable lines, at the purchase price. */
+export async function onPurchaseOrderConfirmed(db, session, event) {
+  const p = event.payload;
+  const ids = (p.lines || []).map((l) => l.product_id).filter(Boolean);
+  if (!ids.length) return;
+  const products = await catalog.getProducts(session.organization.id, ids, db);
+  const goods = new Map(products.filter((x) => x.product_type === 'goods').map((x) => [x.id, x]));
+  const lines = p.lines.filter((l) => goods.has(l.product_id)).map((l) => {
+    const prod = goods.get(l.product_id);
+    return { product_id: l.product_id, sku: prod.sku, name: prod.name, uom_name: l.uom_name || prod.uom_name, quantity: l.quantity, unit_cost: l.unit_cost, source_line_id: l.order_line_id };
+  });
+  if (!lines.length) return;
+  await resolveProducts(db, session.organization.id, lines.map((l) => l.product_id));
+  const route = await defaultRoute(db, session.organization.id, 'receipt');
+  const op = await insertOperation(db, session, {
+    operation_type: 'receipt', status: 'ready', source_location_id: route.source, destination_location_id: route.destination,
+    partner_id: p.supplier_id, partner_name: p.supplier_name || '', origin: p.number, source_module: 'procurement', source_document_id: p.order_id,
+    scheduled_date: p.expected_date || p.order_date,
+  }, lines);
+  await logOpEvent(db, session, op.id, 'created', `Penerimaan dibuat otomatis dari Purchase Order ${p.number}`);
+}
+
+/** procurement.order.cancelled / reset → cancel open receipts of that order. */
+export async function onPurchaseOrderCancelled(db, session, event) {
+  const { rows } = await db.query(
+    `UPDATE inventory.operations SET status = 'cancelled', status_reason = $3, updated_at = now()
+      WHERE organization_id = $1 AND source_module = 'procurement' AND source_document_id = $2 AND status IN ('draft','ready') RETURNING id`,
+    [session.organization.id, event.payload.order_id, event.payload.reason || `Purchase Order ${event.payload.number} dibatalkan`]);
+  for (const r of rows) await logOpEvent(db, session, r.id, 'cancelled', event.payload.reason || `Dibatalkan karena Purchase Order ${event.payload.number} dibatalkan`);
+}
+
+/** Contract for other modules: products whose forecast is below the reorder minimum. */
+export const contract = {
+  async reorderSuggestions(orgId, db = pool) {
+    const { rows } = await db.query(`SELECT product_id FROM inventory.product_stock WHERE organization_id = $1 AND min_quantity > 0`, [orgId]);
+    const levels = await stockLevels(db, orgId, rows.map((r) => r.product_id));
+    return [...levels.entries()].filter(([, l]) => l.low).map(([product_id, l]) => ({ product_id, suggested_quantity: l.suggested_order, forecast: l.forecast, min_quantity: l.min_quantity }));
+  },
+};
+
 export { pool, catalog };
