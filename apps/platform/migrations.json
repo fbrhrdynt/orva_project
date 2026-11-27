@@ -14,6 +14,7 @@
     "platform/migrations/101_platform_foundation.sql",
     "module/mod-crm/migrations/011_crm_archive_and_quality.sql",
     "module/mod-crm/migrations/012_crm_backfill_reference_ids.sql",
-    "module/mod-sales/migrations/100_sales_foundation.sql"
+    "module/mod-sales/migrations/100_sales_foundation.sql",
+    "platform/migrations/102_archive_legacy_prisma_tables.sql"
   ]
 }
