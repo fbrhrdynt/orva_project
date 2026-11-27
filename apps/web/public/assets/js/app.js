@@ -1,0 +1,90 @@
+// ORVA Console entry point.
+import { html, render, icon, route, matchRoute, setNavigateHandler, navigate, closeMenus, $ } from './core.js';
+import { loadMe, mountFrame, setModule, highlightNav, closeLauncher, state, moduleMeta } from './shell.js';
+import { errorState } from './components.js';
+import * as home from './views/home.js';
+import * as crm from './views/crm.js';
+import * as sales from './views/sales.js';
+
+/** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
+function guard(moduleKey, view, action = 'read') {
+  const fn = (el, params) => {
+    const m = moduleMeta(moduleKey);
+    if (!m?.accessible || !m.permissions.includes(action)) {
+      render(el, html`<div class="page"><div class="denied"><div class="state-icon">${icon('lock', 'lg')}</div>
+        <h2 style="margin-bottom:6px">${!m?.accessible ? `Modul ${m?.name || moduleKey} belum aktif untuk Anda` : 'Akses tidak cukup'}</h2>
+        <p class="muted">${!m?.accessible ? 'Minta administrator organisasi mengaktifkan modul ini untuk organisasi dan akun Anda.' : `Peran Anda tidak memiliki izin “${action}” pada modul ini.`}</p>
+        <a class="btn primary" href="/">Kembali ke dashboard</a></div></div>`);
+      return;
+    }
+    return view(el, params);
+  };
+  fn.moduleKey = moduleKey;
+  return fn;
+}
+const consoleView = (view) => { const fn = (el, p) => view(el, p); fn.moduleKey = null; return fn; };
+
+route('/', consoleView(home.dashboard));
+route('/apps', consoleView(home.apps));
+route('/notifications', consoleView(home.notifications));
+crm.routes(route, guard);
+sales.routes(route, guard);
+
+let renderSeq = 0;
+async function renderRoute() {
+  const seq = ++renderSeq;
+  closeLauncher(); closeMenus();
+  document.querySelectorAll('.overlay, .drawer, .modal, .palette').forEach((n) => n.remove());
+  const main = $('#main');
+  const match = matchRoute(location.pathname);
+  const moduleKey = match?.handler.moduleKey ?? (location.pathname.split('/')[1] || null);
+  setModule(match ? match.handler.moduleKey : null);
+  main.scrollTop = 0;
+  const el = document.createElement('div');
+  main.replaceChildren(el);
+  if (!match) {
+    render(el, html`<div class="page"><div class="denied"><div class="state-icon">${icon('alert', 'lg')}</div><h2>Halaman tidak ditemukan</h2><p class="muted">Alamat ${location.pathname} tidak tersedia.</p><a class="btn primary" href="/">Ke dashboard</a></div></div>`);
+    return;
+  }
+  try {
+    await match.handler(el, match.params);
+  } catch (e) {
+    if (seq !== renderSeq) return;
+    console.error(e);
+    render(el, html`<div class="page"><div class="card">${errorState(e.message || 'Terjadi kesalahan.', false)}</div></div>`);
+  }
+  if (seq === renderSeq) {
+    highlightNav();
+    const meta = moduleKey ? moduleMeta(moduleKey) : null;
+    const h1 = el.querySelector('h1')?.textContent?.trim();
+    document.title = [h1, meta?.name, 'ORVA'].filter(Boolean).join(' · ');
+  }
+}
+
+// Intercept same-origin links so navigation stays inside the SPA.
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target === '_blank' || a.hasAttribute('download') || a.dataset.external !== undefined) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/admin' || url.pathname === '/login') return;
+  if (!matchRoute(url.pathname)) return;
+  e.preventDefault();
+  navigate(url.pathname + url.search);
+});
+window.addEventListener('popstate', renderRoute);
+setNavigateHandler(renderRoute);
+
+(async function boot() {
+  const root = $('#root');
+  try {
+    await loadMe();
+  } catch (e) {
+    if (e.status === 401) return;
+    render(root, html`<div style="padding:40px">${errorState('ORVA tidak dapat dimuat: ' + e.message, false)}<p style="text-align:center"><a class="btn" href="/">Muat ulang</a></p></div>`);
+    return;
+  }
+  mountFrame(root);
+  await renderRoute();
+  void state;
+})();

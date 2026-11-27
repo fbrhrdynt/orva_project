@@ -1,0 +1,259 @@
+// Console shell: top bar, module sidebar, app launcher, command palette,
+// notifications, organization switcher and user menu.
+import { html, raw, render, icon, api, fmt, toast, toastError, openMenu, navigate, debounce, $, $$, esc } from './core.js';
+import { moduleIcon, badge } from './components.js';
+
+export const state = { me: null, unread: 0, navs: {} };
+
+export async function loadMe() {
+  state.me = await api('/api/console/me');
+  return state.me;
+}
+export const moduleMeta = (key) => state.me.modules.find((m) => m.module_key === key);
+export const canUse = (key) => !!moduleMeta(key)?.accessible;
+export const can = (key, action) => !!moduleMeta(key)?.permissions?.includes(action);
+
+/** Register a module's sidebar navigation: [{ label, items:[{ label, href, icon, match }] }]. */
+export function registerNav(moduleKey, nav) { state.navs[moduleKey] = nav; }
+
+const CONSOLE_NAV = () => [
+  { label: 'Workspace', items: [
+    { label: 'Dashboard', href: '/', icon: 'home', match: /^\/$/ },
+    { label: 'Aplikasi', href: '/apps', icon: 'grid', match: /^\/apps/ },
+    { label: 'Notifikasi', href: '/notifications', icon: 'bell', match: /^\/notifications/ },
+  ] },
+  { label: 'Modul aktif', items: state.me.modules.filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
+  ...(state.me.can_manage_settings ? [{ label: 'Administrasi', items: [{ label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] }] : []),
+];
+
+// ------------------------------------------------------------- frame
+export function mountFrame(root) {
+  render(root, html`
+    <div class="app" id="app">
+      <header class="topbar">
+        <button class="tb-btn tb-mobile" data-sb-toggle aria-label="Menu navigasi">${icon('menu')}</button>
+        <button class="tb-btn" data-launcher aria-label="Buka menu aplikasi" title="Aplikasi">${icon('grid')}</button>
+        <a class="brand" href="/" aria-label="ORVA beranda">orva<b>.</b></a>
+        <div class="tb-module" data-tb-module></div>
+        <button class="tb-search" data-palette aria-label="Cari aplikasi, menu dan data">${icon('search', 'sm')}<span>Cari aplikasi, menu, dokumen…</span><kbd>Ctrl K</kbd></button>
+        <div class="tb-right">
+          <button class="tb-btn" data-notifications aria-label="Notifikasi" title="Notifikasi">${icon('bell')}<span class="dot hidden" data-unread></span></button>
+          ${state.me.can_manage_settings ? html`<a class="tb-btn" href="/admin" title="Settings Center" aria-label="Settings Center">${icon('settings')}</a>` : ''}
+          <button class="tb-org" data-user-menu aria-label="Akun dan organisasi"><span class="avatar">${fmt.initials(state.me.user.full_name)}</span>
+            <span class="who"><b>${state.me.user.full_name}</b><small>${state.me.organization.name}</small></span>${icon('down', 'sm')}</button>
+        </div>
+      </header>
+      <nav class="sidebar" data-sidebar aria-label="Navigasi modul"></nav>
+      <div class="sb-backdrop" data-sb-close></div>
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>`);
+  const app = $('#app');
+  app.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sb-toggle]')) app.classList.toggle('sb-open');
+    else if (e.target.closest('[data-sb-close]') || e.target.closest('.sidebar a')) app.classList.remove('sb-open');
+    if (e.target.closest('[data-launcher]')) openLauncher();
+    if (e.target.closest('[data-palette]')) openPalette();
+    if (e.target.closest('[data-notifications]')) openNotifications(e.target.closest('[data-notifications]'));
+    if (e.target.closest('[data-user-menu]')) openUserMenu(e.target.closest('[data-user-menu]'));
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+  });
+  refreshUnread();
+  setInterval(refreshUnread, 60000);
+}
+
+/** Update top bar module label and sidebar for the current route. */
+export function setModule(moduleKey) {
+  const app = $('#app');
+  const tb = $('[data-tb-module]');
+  const sidebar = $('[data-sidebar]');
+  const meta = moduleKey ? moduleMeta(moduleKey) : null;
+  if (meta) render(tb, html`<span class="chip c-${meta.color}">${icon(meta.icon)}</span><span>${meta.name}</span>`);
+  else render(tb, html`<span>Console</span>`);
+  const nav = moduleKey ? state.navs[moduleKey] : CONSOLE_NAV();
+  if (!nav) { app.classList.add('no-sidebar'); return; }
+  app.classList.remove('no-sidebar');
+  render(sidebar, html`
+    ${meta ? html`<div class="sb-head">${moduleIcon(meta, 'sm')}<div><b>${meta.name}</b><small>${meta.description}</small></div></div>`
+      : html`<div class="sb-head"><span class="mod-icon c-blue">${icon('home')}</span><div><b>${state.me.organization.name}</b><small>ORVA Workspace</small></div></div>`}
+    ${nav.map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
+      ${g.items.map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
+  highlightNav();
+}
+
+export function highlightNav() {
+  const path = location.pathname;
+  let best = null; let bestLen = -1;
+  for (const a of $$('.sb-link')) {
+    const href = a.getAttribute('href');
+    const re = a.dataset.match ? new RegExp(a.dataset.match) : null;
+    const hit = re ? re.test(path) : path === href || path.startsWith(href + '/');
+    if (hit && href.length > bestLen) { best = a; bestLen = href.length; }
+  }
+  $$('.sb-link').forEach((a) => a.classList.toggle('active', a === best));
+}
+
+// ----------------------------------------------------------- launcher
+export function launcherContent({ inline = false } = {}) {
+  const me = state.me;
+  const favs = me.favorites.map((k) => moduleMeta(k)).filter((m) => m && m.accessible);
+  const cats = [];
+  for (const m of me.modules) {
+    let c = cats.find((x) => x.key === m.category);
+    if (!c) { c = { key: m.category, label: m.category_label, color: m.color, items: [] }; cats.push(c); }
+    c.items.push(m);
+  }
+  const tile = (m) => {
+    const fav = me.favorites.includes(m.module_key);
+    const planned = m.status !== 'available';
+    const inner = html`${moduleIcon(m)}<div><b>${m.name}</b><br><small>${m.description}</small></div>
+      ${planned ? html`<span class="tag">${badge('Planned')}</span>` : !m.accessible ? html`<span class="tag">${badge('Tidak aktif', 'amber')}</span>`
+      : html`<button class="fav ${fav ? 'on' : ''}" data-fav="${m.module_key}" title="${fav ? 'Lepas dari favorit' : 'Sematkan ke favorit'}" aria-label="Favorit ${m.name}">${icon('star', 'sm')}</button>`}`;
+    return m.accessible ? html`<a class="app-tile" href="${m.route}" data-app="${m.module_key}" data-name="${(m.name + ' ' + m.description).toLowerCase()}">${inner}</a>`
+      : html`<div class="app-tile locked" data-name="${(m.name + ' ' + m.description).toLowerCase()}" title="${planned ? 'Modul ini masih dalam roadmap ORVA' : 'Modul belum diaktifkan untuk organisasi atau akun Anda'}">${inner}</div>`;
+  };
+  const ORDER = ['sales_customers', 'finance', 'supply_chain', 'operations', 'people', 'projects', 'platform'];
+  cats.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
+  for (const c of cats) c.items.sort((a, b) => Number(b.accessible) - Number(a.accessible) || a.sort_order - b.sort_order);
+  return html`
+    <div class="launcher-search">${icon('search')}<input class="input" data-app-filter placeholder="Cari aplikasi…" aria-label="Cari aplikasi" ${inline ? '' : raw('autofocus')}></div>
+    ${favs.length ? html`<div data-section><h3 class="cat-title">${icon('star', 'sm')} Favorit</h3><div class="app-grid">${favs.map(tile)}</div></div>` : ''}
+    ${cats.map((c) => html`<div data-section><h3 class="cat-title"><i class="c-${c.color}"></i>${c.label}</h3><div class="app-grid">${c.items.map(tile)}</div></div>`)}
+    <p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan. Akses modul aktif diatur per organisasi dan per user di Settings Center.</p>`;
+}
+
+export function bindLauncher(root, onChange) {
+  root.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-app-filter]')) return;
+    const q = e.target.value.trim().toLowerCase();
+    $$('[data-name]', root).forEach((t) => t.classList.toggle('hidden', !!q && !t.dataset.name.includes(q)));
+    $$('[data-section]', root).forEach((s) => s.classList.toggle('hidden', !$$('[data-name]:not(.hidden)', s).length));
+  });
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-app-filter]')) { const first = $('a.app-tile:not(.hidden)', root); if (first) { e.preventDefault(); first.click(); } }
+  });
+  root.addEventListener('click', async (e) => {
+    const fav = e.target.closest('[data-fav]');
+    if (!fav) return;
+    e.preventDefault(); e.stopPropagation();
+    const key = fav.dataset.fav;
+    const next = state.me.favorites.includes(key) ? state.me.favorites.filter((k) => k !== key) : [...state.me.favorites, key];
+    try { const r = await api('/api/console/favorites', { method: 'PUT', body: { modules: next } }); state.me.favorites = r.modules; onChange?.(); } catch (err) { toastError(err); }
+  });
+}
+
+export function openLauncher() {
+  closeLauncher();
+  const el = document.createElement('div'); el.className = 'launcher'; el.id = 'launcher'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Menu aplikasi');
+  const paint = () => {
+    render(el, html`<div class="launcher-inner"><div class="launcher-head"><div class="row"><span class="mod-icon c-blue">${icon('grid')}</span><div><h2>Aplikasi</h2><span class="muted small">${state.me.organization.name}</span></div></div>
+      <button class="btn" data-close-launcher>${icon('x', 'sm')} Tutup <kbd style="margin-left:4px">Esc</kbd></button></div>${launcherContent()}</div>`);
+    $('[data-app-filter]', el)?.focus();
+  };
+  paint();
+  bindLauncher(el, paint);
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-close-launcher]') || e.target.closest('a.app-tile')) closeLauncher(); });
+  const onKey = (e) => { if (e.key === 'Escape') closeLauncher(); };
+  el._onKey = onKey; document.addEventListener('keydown', onKey);
+  document.body.appendChild(el);
+}
+export function closeLauncher() { const el = $('#launcher'); if (el) { document.removeEventListener('keydown', el._onKey); el.remove(); } }
+
+// ------------------------------------------------------ command palette
+function menuEntries() {
+  const out = [];
+  for (const m of state.me.modules.filter((x) => x.accessible)) {
+    out.push({ group: 'Aplikasi', label: m.name, hint: m.description, link: m.route, icon: m.icon });
+    for (const g of state.navs[m.module_key] || []) for (const it of g.items) out.push({ group: 'Menu', label: `${m.name} › ${it.label}`, link: it.href, icon: it.icon });
+  }
+  out.push({ group: 'Menu', label: 'Dashboard', link: '/', icon: 'home' });
+  if (state.me.can_manage_settings) out.push({ group: 'Menu', label: 'Settings Center', link: '/admin', icon: 'settings', external: true });
+  return out;
+}
+
+export function openPalette() {
+  if ($('.palette')) return;
+  const overlay = document.createElement('div'); overlay.className = 'overlay';
+  const el = document.createElement('div'); el.className = 'palette'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Pencarian global');
+  render(el, html`<div class="palette-input">${icon('search')}<input placeholder="Cari aplikasi, menu, customer, dokumen…" aria-label="Kata kunci"><kbd>Esc</kbd></div>
+    <div class="palette-results" role="listbox"></div>
+    <div class="palette-foot"><span>↑↓ pilih</span><span>Enter buka</span><span>Hasil data mengikuti hak akses Anda</span></div>`);
+  document.body.append(overlay, el);
+  const input = $('input', el); const box = $('.palette-results', el);
+  let results = []; let active = 0; let seq = 0;
+  const close = () => { overlay.remove(); el.remove(); document.removeEventListener('keydown', onKey); };
+  const paint = () => {
+    if (!results.length) { render(box, html`<div class="lookup-empty" style="padding:18px">${input.value.trim().length < 2 ? 'Ketik minimal 2 huruf untuk mencari data.' : 'Tidak ada hasil.'}</div>`); return; }
+    let last = '';
+    render(box, results.map((r, i) => { const head = r.group !== last ? html`<div class="palette-group">${r.group}</div>` : ''; last = r.group;
+      return html`${head}<div class="palette-item ${i === active ? 'active' : ''}" data-i="${i}" role="option"><span class="pi-icon">${icon(r.icon || 'file', 'sm')}</span><span class="ellipsis"><b>${r.label}</b>${r.hint ? html` <span class="muted small">· ${r.hint}</span>` : ''}</span><span class="pi-type">${r.type || ''}</span></div>`; }));
+    $('.palette-item.active', box)?.scrollIntoView({ block: 'nearest' });
+  };
+  const go = (r) => { close(); if (r.external) location.href = r.link; else navigate(r.link); };
+  const searchNow = async () => {
+    const q = input.value.trim().toLowerCase();
+    const id = ++seq;
+    const local = menuEntries().filter((m) => !q || m.label.toLowerCase().includes(q) || (m.hint || '').toLowerCase().includes(q)).slice(0, q ? 8 : 10);
+    results = local; active = 0; paint();
+    if (q.length < 2) return;
+    try {
+      const r = await api('/api/console/search?q=' + encodeURIComponent(q));
+      if (id !== seq) return;
+      results = [...local, ...r.data.map((d) => ({ group: 'Data', label: d.label, hint: d.hint, link: d.link, type: d.type, icon: d.module_key === 'crm' ? 'users' : 'file' }))];
+      paint();
+    } catch { /* keep local results */ }
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowDown') { active = Math.min(results.length - 1, active + 1); paint(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); paint(); e.preventDefault(); }
+    else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active]); }
+  };
+  document.addEventListener('keydown', onKey);
+  input.addEventListener('input', debounce(searchNow, 180));
+  overlay.addEventListener('click', close);
+  box.addEventListener('click', (e) => { const it = e.target.closest('[data-i]'); if (it) go(results[Number(it.dataset.i)]); });
+  searchNow();
+  input.focus();
+}
+
+// -------------------------------------------------------- notifications
+async function refreshUnread() {
+  try {
+    const r = await api('/api/console/notifications');
+    state.unread = r.unread;
+    const dot = $('[data-unread]');
+    if (dot) { dot.textContent = r.unread > 9 ? '9+' : String(r.unread); dot.classList.toggle('hidden', !r.unread); }
+    return r;
+  } catch { return null; }
+}
+
+async function openNotifications(anchor) {
+  const r = await refreshUnread();
+  if (!r) return;
+  const items = r.data.slice(0, 8).map((n) => ({ label: n.title, hint: fmt.ago(n.created_at), icon: n.read_at ? 'bell' : 'info', on: !n.read_at,
+    action: async () => { await api(`/api/console/notifications/${n.id}/read`, { method: 'POST', body: {} }).catch(() => {}); refreshUnread(); if (n.link) navigate(n.link); } }));
+  openMenu(anchor, [{ heading: `Notifikasi${r.unread ? ` · ${r.unread} belum dibaca` : ''}` },
+    ...(items.length ? items : [{ label: 'Tidak ada notifikasi', icon: 'checkCircle' }]),
+    { sep: true }, { label: 'Lihat semua notifikasi', icon: 'arrow', action: () => navigate('/notifications') }]);
+}
+
+// ---------------------------------------------------- user & org menu
+function openUserMenu(anchor) {
+  const me = state.me;
+  const orgItems = me.organizations.map((o) => ({ label: o.name, icon: 'building', on: o.id === me.organization.id, hint: o.id === me.organization.id ? 'aktif' : '',
+    action: async () => {
+      if (o.id === me.organization.id) return;
+      try { await api('/api/auth/switch-organization', { method: 'POST', body: { organization_id: o.id } }); toast(`Beralih ke ${o.name}`); location.href = '/'; } catch (e) { toastError(e); }
+    } }));
+  openMenu(anchor, [
+    { heading: me.user.email },
+    { heading: 'Organisasi' }, ...orgItems,
+    { sep: true },
+    ...(me.can_manage_settings ? [{ label: 'Settings Center', icon: 'settings', action: () => { location.href = '/admin'; } }] : []),
+    { label: 'Keluar', icon: 'logout', action: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {}); location.href = '/login'; } },
+  ]);
+}
+
+export { esc };

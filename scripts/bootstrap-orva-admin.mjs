@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { randomBytes, scrypt as scryptCallback, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
-const require=createRequire(new URL('../apps/module/mod-crm/package.json',import.meta.url));
+const require=createRequire(new URL('../package.json',import.meta.url));
 const {Pool}=require('pg'),scrypt=promisify(scryptCallback);
 const pool=new Pool({host:process.env.PGHOST||'127.0.0.1',port:Number(process.env.PGPORT||5432),database:process.env.PGDATABASE||'orva',user:process.env.PGUSER||'orva_app',password:process.env.PGPASSWORD_B64?Buffer.from(process.env.PGPASSWORD_B64,'base64').toString('utf8'):process.env.PGPASSWORD});
 async function ask(prompt){const rl=createInterface({input:stdin,output:stdout});try{return await rl.question(prompt);}finally{rl.close();}}

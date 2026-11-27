@@ -1,0 +1,82 @@
+# ORVA ERP Platform
+
+ORVA is a modular ERP platform: one workspace, one sign-in, and business
+modules that each organization (tenant) enables separately. Product scope and
+principles: see the ORVA Product Feature Specification.
+
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`).
+
+## Layout
+
+```
+apps/
+  web/                 Node.js HTTP service: Console SPA, static assets, API dispatch
+    server.mjs
+    public/            app.html (Console), login.html, admin.html (Settings Center), assets/
+  platform/            Platform services shared by all modules
+    lib/               db, http/router/validation, session & RBAC, audit/events/numbering, settings
+    api/               identity (auth + Settings Center admin API), console (shell API)
+    migrations/        platform migrations
+    migrations.json    ordered list of every migration (all modules)
+    migrate.mjs        migration runner (checksums, records core.schema_migrations)
+    modules.mjs        modules implemented in this service
+  module/
+    mod-crm/           CRM: api/ (module.mjs, entities.mjs), migrations/
+    mod-sales/         Sales: api/ (module, masterdata, documents, common), migrations/
+scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
+tests/                 API integration tests (node:test)
+```
+
+## Architecture rules
+
+- **Access is enforced on the server.** A module is usable only when it is
+  `available` in `core.modules`, enabled for the organization
+  (`core.organization_modules`), and — for non-admin members — granted to the
+  user (`core.user_module_access`). Actions (`read/create/update/delete/export/approve`)
+  come from the member's security role; members without a role get
+  read/create/update. Role record scopes (`own`) limit lists to the user's records.
+- **Tenant isolation.** Every query is scoped to the session's active organization.
+- **Integration by contract.** Modules never query another module's tables.
+  Sales reads customers through `mod-crm` `contract`, and modules react to each
+  other through domain events (`core.domain_events`, e.g. `sales.order.confirmed`
+  wins the CRM opportunity).
+- **Auditability.** Important changes write `core.admin_audit_events` and the
+  document history (CRM timeline, `sales.document_events`).
+- **No silent changes to posted documents.** Sent quotations are revised,
+  posted invoices are corrected with credit notes, records are archived
+  instead of deleted.
+
+## Run locally
+
+```bash
+npm ci
+cp /path/to/dev.env .env.dev   # PGHOST, PGPORT, PGDATABASE (a dev DB!), PGUSER, PGPASSWORD_B64, ORVA_AUTH_SECRET (≥32 chars), PORT
+set -a; . ./.env.dev; set +a
+npm run migrate
+npm start
+npm test             # refuses to run against the database named "orva"
+npm run check
+```
+
+## Deploy (VPS)
+
+```bash
+# from a fetched remote or a git bundle; backs up the DB, migrates, restarts, verifies, rolls back on failure
+sudo bash scripts/deploy-orva.sh origin feat/erp-console-crm-sales
+```
+
+Service: `orva.service` (`/etc/systemd/system`), env `/etc/orva/crm.env`,
+nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
+
+## Status
+
+| Area | Status |
+| --- | --- |
+| Console (login, launcher, dashboard, search, notifications, org switch) | Existing |
+| Settings Center (organizations, users, roles, modules, currencies, SMTP, audit) | Existing (owner only; legacy UI) |
+| CRM (leads, pipeline, customers, contacts, activities, plans, reporting) | Existing |
+| Sales (catalog, quotations + approval/revision, orders, deliveries, invoices, credit notes, payments, reports) | Existing |
+| Email sending (quotations/invoices) | Planned — SMTP transport not implemented |
+| Pricelists, sales returns, multi-currency documents | Planned |
+| Other modules (Finance, Procurement, Inventory, HR, Projects, …) | Planned |
+| Separate database per module | Planned — modules currently use separate schemas in one database |

@@ -1,0 +1,338 @@
+// Reusable Console components.
+import { html, raw, render, icon, fmt, api, qs, debounce, query, setQuery, navigate, $, $$, esc } from './core.js';
+
+// ------------------------------------------------------------- layout
+export function pageHeader({ crumbs = [], title, description, actions }) {
+  return html`
+    ${crumbs.length ? html`<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map((c, i) => html`${i ? html`<span class="sep">/</span>` : ''}${c.href ? html`<a href="${c.href}">${c.label}</a>` : html`<span>${c.label}</span>`}`)}</nav>` : ''}
+    <div class="page-head"><div><h1>${title}</h1>${description ? html`<p>${description}</p>` : ''}</div>${actions ? html`<div class="actions">${actions}</div>` : ''}</div>`;
+}
+
+export function kpiCard({ label, value, hint, link, tone = '', icon: ic }) {
+  const inner = html`<span class="label">${ic ? icon(ic, 'sm') : ''}${label}</span><span class="value">${value}</span>${hint ? html`<span class="hint">${hint}</span>` : ''}`;
+  return link ? html`<a class="card kpi ${tone}" href="${link}">${inner}</a>` : html`<div class="card kpi ${tone}">${inner}</div>`;
+}
+
+export function formatKpi(k, currency) {
+  if (k.format === 'currency') return fmt.compact(k.value, currency);
+  return fmt.number(k.value);
+}
+
+export function badge(label, tone = '') { return html`<span class="badge ${tone}">${label}</span>`; }
+
+export const STATUS_TONES = {
+  // CRM
+  New: 'blue', Contacted: 'violet', Qualified: 'teal', Unqualified: '', Lost: 'red', Converted: 'green', Won: 'green',
+  Planned: 'blue', Scheduled: 'violet', Completed: 'green', Cancelled: '', Yes: 'green', No: '',
+  // Sales
+  draft: '', pending_approval: 'amber', approved: 'teal', sent: 'blue', accepted: 'green', rejected: 'red', cancelled: '', superseded: '', expired: 'amber',
+  confirmed: 'blue', done: 'green', posted: 'blue', not_paid: 'amber', partial: 'violet', paid: 'green', reversed: '',
+  pending: 'amber', delivered: 'green', to_invoice: 'amber', invoiced: 'green', nothing: '',
+};
+export const statusBadge = (value, label) => badge(label || value || '—', STATUS_TONES[value] ?? '');
+
+export function emptyState({ icon: ic = 'file', title, text, action }) {
+  return html`<div class="state"><div class="state-icon">${icon(ic, 'lg')}</div><h4>${title}</h4>${text ? html`<p>${text}</p>` : ''}${action || ''}</div>`;
+}
+export function errorState(message, retry = true) {
+  return html`<div class="state error"><div class="state-icon">${icon('alert', 'lg')}</div><h4>Data tidak dapat dimuat</h4><p>${message}</p>${retry ? html`<button class="btn" data-retry>${icon('refresh', 'sm')} Coba lagi</button>` : ''}</div>`;
+}
+export function skeletonRows(cols, rows = 6) {
+  return html`${Array.from({ length: rows }, () => html`<tr>${Array.from({ length: cols }, (_, i) => html`<td><div class="skeleton" style="width:${[70, 50, 60, 40, 55][i % 5]}%"></div></td>`)}</tr>`)}`;
+}
+export function loadingBlock() { return html`<div class="card"><div class="card-body"><div class="skeleton" style="width:40%;height:18px;margin-bottom:14px"></div><div class="skeleton" style="width:90%;margin-bottom:10px"></div><div class="skeleton" style="width:75%;margin-bottom:10px"></div><div class="skeleton" style="width:60%"></div></div></div>`; }
+
+// ---------------------------------------------------------- data table
+/**
+ * Server-paginated list with search, filters, sorting and pagination.
+ * State lives in the URL query (refresh and deep links keep the view).
+ */
+export class DataTable {
+  constructor(el, opts) {
+    this.el = el; this.o = opts;
+    const q = query();
+    this.state = { q: q.q || '', page: Number(q.page) || 1, sort: q.sort || opts.defaultSort || '', direction: q.direction || opts.defaultDirection || '', limit: Number(q.limit) || opts.limit || 25 };
+    this.filters = {};
+    for (const f of opts.filters || []) this.filters[f.key] = q[f.key] ?? f.default ?? '';
+    this.controller = null;
+    this.renderShell();
+    this.load();
+  }
+
+  renderShell() {
+    const o = this.o;
+    render(this.el, html`
+      <div class="card">
+        <div class="toolbar">
+          ${o.search === false ? '' : html`<div class="search-input">${icon('search', 'sm')}<input class="input sm" type="search" data-search placeholder="${o.searchPlaceholder || 'Cari…'}" value="${this.state.q}" aria-label="Cari"></div>`}
+          <div class="filters" data-filters>${this.filterControls()}</div>
+          <div class="grow"></div>
+          ${o.toolbarExtra || ''}
+        </div>
+        <div class="table-wrap"><table class="data"><thead><tr>${o.columns.map((c) => this.th(c))}</tr></thead><tbody data-body>${skeletonRows(o.columns.length)}</tbody></table></div>
+        <div class="pager" data-pager></div>
+      </div>`);
+    const search = $('[data-search]', this.el);
+    search?.addEventListener('input', debounce(() => { this.state.q = search.value.trim(); this.state.page = 1; this.load(); }, 300));
+    this.el.addEventListener('click', (e) => this.onClick(e));
+    this.el.addEventListener('change', (e) => {
+      const f = e.target.closest('[data-filter]');
+      if (f) { this.filters[f.dataset.filter] = f.value; this.state.page = 1; this.load(); }
+    });
+  }
+
+  filterControls() {
+    return (this.o.filters || []).map((f) => {
+      if (f.type === 'chips') {
+        return html`<div class="btn-group" role="group" aria-label="${f.label}">${f.options.map((opt) => html`<button class="btn sm ${String(this.filters[f.key]) === String(opt.value) ? 'on' : ''}" data-chip="${f.key}" data-value="${opt.value}">${opt.label}</button>`)}</div>`;
+      }
+      return html`<select class="input sm" data-filter="${f.key}" aria-label="${f.label}" style="width:auto;min-width:140px">
+        <option value="">${f.label}: Semua</option>
+        ${f.options.map((opt) => html`<option value="${opt.value}" ${String(this.filters[f.key]) === String(opt.value) ? raw('selected') : ''}>${opt.label}</option>`)}
+      </select>`;
+    });
+  }
+
+  th(c) {
+    const sorted = this.state.sort === c.sort;
+    const arrow = sorted ? (this.state.direction === 'asc' ? '▲' : '▼') : '↕';
+    return html`<th class="${c.align === 'num' ? 'num' : ''} ${c.sort ? 'sortable' : ''} ${sorted ? 'sorted' : ''}" ${c.sort ? raw(`data-sort="${esc(c.sort)}"`) : ''} ${c.width ? raw(`style="width:${esc(c.width)}"`) : ''}>${c.label}${c.sort ? html`<span class="arrow">${arrow}</span>` : ''}</th>`;
+  }
+
+  onClick(e) {
+    const sortTh = e.target.closest('th[data-sort]');
+    if (sortTh) {
+      const key = sortTh.dataset.sort;
+      this.state.direction = this.state.sort === key && this.state.direction === 'asc' ? 'desc' : 'asc';
+      this.state.sort = key; this.state.page = 1;
+      $('thead tr', this.el).innerHTML = this.o.columns.map((c) => this.th(c).html).join('');
+      this.load(); return;
+    }
+    const chip = e.target.closest('[data-chip]');
+    if (chip) {
+      this.filters[chip.dataset.chip] = chip.dataset.value; this.state.page = 1;
+      render($('[data-filters]', this.el), this.filterControls()); this.load(); return;
+    }
+    const pg = e.target.closest('[data-page]');
+    if (pg) { this.state.page = Number(pg.dataset.page); this.load(); return; }
+    if (e.target.closest('[data-retry]')) { this.load(); return; }
+    if (e.target.closest('a, button, input, select, label')) return;
+    const tr = e.target.closest('tr[data-row]');
+    if (tr && this.o.rowLink) {
+      const row = this.rows[Number(tr.dataset.row)];
+      const link = this.o.rowLink(row);
+      if (link) { if (e.metaKey || e.ctrlKey) window.open(link, '_blank'); else navigate(link); }
+    } else if (tr && this.o.onRowClick) this.o.onRowClick(this.rows[Number(tr.dataset.row)]);
+  }
+
+  params() {
+    const p = { ...this.filters, q: this.state.q, page: this.state.page, limit: this.state.limit };
+    if (this.state.sort) { p.sort = this.state.sort; p.direction = this.state.direction || 'asc'; }
+    return p;
+  }
+
+  async load() {
+    const body = $('[data-body]', this.el);
+    const params = this.params();
+    if (this.o.persist !== false) setQuery({ ...params, limit: this.state.limit === (this.o.limit || 25) ? '' : this.state.limit, page: params.page > 1 ? params.page : '' });
+    this.controller?.abort();
+    this.controller = new AbortController();
+    body.innerHTML = skeletonRows(this.o.columns.length, 5).html;
+    try {
+      const res = await this.o.fetch(params, this.controller.signal);
+      this.rows = res.data;
+      this.renderRows(res);
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      render(body, html`<tr><td colspan="${this.o.columns.length}">${errorState(e.message)}</td></tr>`);
+      $('[data-pager]', this.el).innerHTML = '';
+    }
+  }
+
+  renderRows(res) {
+    const body = $('[data-body]', this.el);
+    const filtered = this.state.q || Object.values(this.filters).some((v) => v !== '' && v !== undefined);
+    if (!res.data.length) {
+      const empty = filtered
+        ? emptyState({ icon: 'search', title: 'Tidak ada hasil', text: 'Ubah kata kunci atau filter untuk melihat data lain.' })
+        : emptyState(this.o.empty || { title: 'Belum ada data' });
+      render(body, html`<tr><td colspan="${this.o.columns.length}">${empty}</td></tr>`);
+    } else {
+      render(body, res.data.map((row, i) => html`<tr data-row="${i}" class="${this.o.rowLink || this.o.onRowClick ? 'clickable' : ''}">${this.o.columns.map((c) => html`<td class="${c.align === 'num' ? 'num' : ''} ${c.nowrap ? 'nowrap' : ''}">${c.render ? c.render(row) : row[c.key] ?? '—'}</td>`)}</tr>`));
+    }
+    const p = res.pagination;
+    if (!p) { $('[data-pager]', this.el).innerHTML = ''; return; }
+    const from = p.total ? (p.page - 1) * p.limit + 1 : 0;
+    const to = Math.min(p.total, p.page * p.limit);
+    render($('[data-pager]', this.el), html`<span>${fmt.number(from)}–${fmt.number(to)} dari ${fmt.number(p.total)}</span>
+      <span class="row"><button class="btn sm" data-page="${p.page - 1}" ${p.page <= 1 ? raw('disabled') : ''}>${icon('left', 'sm')} Sebelumnya</button>
+      <span>Hal. ${p.page} / ${p.total_pages}</span>
+      <button class="btn sm" data-page="${p.page + 1}" ${p.page >= p.total_pages ? raw('disabled') : ''}>Berikutnya ${icon('chevron', 'sm')}</button></span>`);
+  }
+
+  reload() { this.load(); }
+}
+
+// --------------------------------------------------------------- forms
+/**
+ * Field spec: { name, label, type, required, options:[{value,label}], help, full,
+ * placeholder, min, max, step, lookup: { fetch(q) → [{id,label,hint}] }, labelValue }
+ */
+export function formFields(fields, values = {}, { readonly = false } = {}) {
+  return html`<div class="form-grid">${fields.map((f) => field(f, values, readonly))}</div>`;
+}
+
+function field(f, values, readonly) {
+  const v = values[f.name];
+  const id = `f-${f.name}`;
+  const cls = f.full || f.type === 'textarea' ? 'field full' : 'field';
+  const label = html`<label for="${id}">${f.label}${f.required && !readonly ? html`<span class="req">*</span>` : ''}</label>`;
+  if (readonly) {
+    let shown = v;
+    if (f.type === 'lookup') shown = values[f.labelKey || f.name.replace(/_id$/, '')] || '';
+    else if (f.type === 'select') shown = f.options.find((o) => String(o.value) === String(v))?.label ?? v;
+    else if (f.type === 'date') shown = v ? fmt.date(v) : '';
+    else if (f.type === 'number' && f.money) shown = v !== undefined && v !== '' ? fmt.money(v, f.currency) : '';
+    else if (f.type === 'number') shown = v !== undefined && v !== '' ? fmt.number(v, 2) : '';
+    else if (f.type === 'checkbox') shown = v ? 'Ya' : 'Tidak';
+    const empty = shown === undefined || shown === null || shown === '';
+    return html`<div class="${cls}"><span class="label">${f.label}</span><div class="readonly-value ${empty ? 'empty' : ''}">${empty ? '—' : f.type === 'url' ? html`<a href="${/^https?:/i.test(shown) ? shown : 'https://' + shown}" target="_blank" rel="noopener noreferrer">${shown}</a>` : f.type === 'email' ? html`<a href="mailto:${shown}">${shown}</a>` : shown}</div></div>`;
+  }
+  const common = raw(`id="${esc(id)}" name="${esc(f.name)}" ${f.required ? 'required' : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}`);
+  let control;
+  switch (f.type) {
+    case 'textarea': control = html`<textarea class="input" ${common} rows="${f.rows || 3}" maxlength="${f.max || 5000}">${v ?? ''}</textarea>`; break;
+    case 'select': control = html`<select class="input" ${common}>${f.required ? '' : html`<option value="">—</option>`}${f.options.map((o) => html`<option value="${o.value}" ${String(o.value) === String(v ?? f.default ?? '') ? raw('selected') : ''}>${o.label}</option>`)}</select>`; break;
+    case 'checkbox': control = html`<label class="row" style="height:38px"><input type="checkbox" ${common} ${v ? raw('checked') : ''}> <span>${f.checkboxLabel || 'Aktif'}</span></label>`; break;
+    case 'lookup': control = html`<div class="lookup" data-lookup="${f.name}"><input type="hidden" name="${f.name}" value="${v ?? ''}"><input class="input" id="${id}" autocomplete="off" data-lookup-input placeholder="${f.placeholder || 'Ketik untuk mencari…'}" value="${values[f.labelKey || f.name.replace(/_id$/, '')] ?? ''}" ${f.required ? raw('required') : ''}>${v ? html`<button type="button" class="btn ghost sm icon clear" data-lookup-clear aria-label="Kosongkan">${icon('x', 'sm')}</button>` : ''}</div>`; break;
+    case 'number': control = html`<input class="input num" type="number" ${common} value="${v ?? ''}" step="${f.step ?? 'any'}" ${f.min !== undefined ? raw(`min="${f.min}"`) : ''} ${f.max !== undefined ? raw(`max="${f.max}"`) : ''}>`; break;
+    default: control = html`<input class="input" type="${f.type || 'text'}" ${common} value="${v ?? ''}" maxlength="${f.max || 255}">`;
+  }
+  return html`<div class="${cls}">${label}${control}${f.help ? html`<span class="help">${f.help}</span>` : ''}<span class="err hidden" data-err="${f.name}"></span></div>`;
+}
+
+/** Wire lookup fields inside `root` using their specs. */
+export function bindLookups(root, fields) {
+  for (const f of fields.filter((x) => x.type === 'lookup')) {
+    const box = $(`[data-lookup="${f.name}"]`, root);
+    if (box) attachLookup(box, f);
+  }
+}
+
+export function attachLookup(box, f) {
+  const hidden = box.querySelector('input[type=hidden]');
+  const input = box.querySelector('[data-lookup-input]');
+  let menu = null; let items = []; let active = -1;
+  const close = () => { menu?.remove(); menu = null; active = -1; };
+  const choose = (item) => {
+    hidden.value = item.id; input.value = item.label; close();
+    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    f.onSelect?.(item);
+  };
+  const show = async () => {
+    const q = input.value.trim();
+    let result = [];
+    try { result = await f.lookup.fetch(q); } catch { result = []; }
+    items = result;
+    if (!menu) { menu = document.createElement('div'); menu.className = 'lookup-menu'; box.appendChild(menu); }
+    render(menu, items.length ? items.map((it, i) => html`<div class="lookup-item ${i === active ? 'active' : ''}" data-i="${i}"><span>${it.label}</span>${it.hint ? html`<small>${it.hint}</small>` : ''}</div>`)
+      : html`<div class="lookup-empty">${q ? 'Tidak ditemukan.' : 'Ketik untuk mencari.'}</div>`);
+    if (f.lookup.create && q) {
+      const add = document.createElement('div'); add.className = 'lookup-item'; add.dataset.create = '1';
+      render(add, html`<span>${icon('plus', 'sm')} Buat “${q}”</span>`);
+      menu.appendChild(add);
+    }
+  };
+  const search = debounce(show, 220);
+  input.addEventListener('focus', show);
+  input.addEventListener('input', () => { hidden.value = ''; search(); });
+  input.addEventListener('keydown', (e) => {
+    if (!menu) return;
+    if (e.key === 'ArrowDown') { active = Math.min(items.length - 1, active + 1); e.preventDefault(); $$('.lookup-item', menu).forEach((x, i) => x.classList.toggle('active', i === active)); }
+    else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); e.preventDefault(); $$('.lookup-item', menu).forEach((x, i) => x.classList.toggle('active', i === active)); }
+    else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(items[active]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  });
+  box.addEventListener('mousedown', async (e) => {
+    const it = e.target.closest('.lookup-item');
+    if (!it) return;
+    e.preventDefault();
+    if (it.dataset.create) { const created = await f.lookup.create(input.value.trim()); if (created) choose(created); return; }
+    choose(items[Number(it.dataset.i)]);
+  });
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-lookup-clear]')) { hidden.value = ''; input.value = ''; hidden.dispatchEvent(new Event('change', { bubbles: true })); f.onSelect?.(null); input.focus(); } });
+  input.addEventListener('blur', () => setTimeout(() => { close(); if (!hidden.value) input.value = ''; }, 150));
+}
+
+/** Collect values from a form root according to field specs. */
+export function collect(root, fields) {
+  const out = {};
+  for (const f of fields) {
+    const el = root.querySelector(`[name="${f.name}"]`);
+    if (!el) continue;
+    if (f.type === 'checkbox') out[f.name] = el.checked;
+    else if (f.type === 'number') out[f.name] = el.value === '' ? '' : Number(el.value);
+    else out[f.name] = el.value.trim();
+  }
+  return out;
+}
+
+export function validate(root, fields, values) {
+  let ok = true;
+  for (const f of fields) {
+    const err = root.querySelector(`[data-err="${f.name}"]`);
+    if (!err) continue;
+    const missing = f.required && (values[f.name] === '' || values[f.name] === undefined || values[f.name] === null);
+    err.textContent = missing ? `${f.label} wajib diisi.` : '';
+    err.classList.toggle('hidden', !missing);
+    if (missing) ok = false;
+  }
+  if (!ok) root.querySelector('.err:not(.hidden)')?.closest('.field')?.querySelector('input, select, textarea')?.focus();
+  return ok;
+}
+
+// ---------------------------------------------------------- timeline
+const EVENT_ICONS = {
+  note: ['note', 'note'], created: ['plus', 'blue'], converted: ['arrow', 'good'], won: ['trophy', 'good'], archived: ['archive', ''], restored: ['restore', ''],
+  posted: ['check', 'blue'], payment: ['money', 'good'], confirmed: ['checkCircle', 'good'], sent: ['send', 'blue'], approved: ['shield', 'good'],
+  cancelled: ['xCircle', ''], delivered: ['truck', 'blue'], done: ['checkCircle', 'good'],
+};
+export function timeline(events) {
+  if (!events?.length) return html`<p class="muted small" style="margin:6px 0">Belum ada riwayat.</p>`;
+  return html`<ul class="timeline">${events.map((e) => {
+    const key = Object.keys(EVENT_ICONS).find((k) => e.event_type === k || e.event_type.startsWith(k) || e.event_type.endsWith(k)) || '';
+    const [ic, tone] = EVENT_ICONS[key] || ['clock', ''];
+    return html`<li><span class="t-dot ${tone}">${icon(ic)}</span><div><div class="t-text">${e.summary}</div>
+      <div class="t-meta">${e.actor_name || 'Sistem'} · <span title="${fmt.datetime(e.created_at)}">${fmt.ago(e.created_at)}</span>${e.payload?.link ? html` · <a href="${e.payload.link}">Buka</a>` : ''}</div></div></li>`;
+  })}</ul>`;
+}
+
+// ------------------------------------------------------------- charts
+export function barList(items, { value = 'value', label = 'label', format = (v) => fmt.number(v), color } = {}) {
+  if (!items.length) return html`<p class="muted small">Belum ada data.</p>`;
+  const max = Math.max(...items.map((i) => Number(i[value]) || 0), 1);
+  return html`<div class="bars">${items.map((i) => html`<div class="bar-row"><span class="ellipsis" title="${i[label]}">${i[label]}</span>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, ((Number(i[value]) || 0) / max) * 100)}%;${color ? `background:${color}` : ''}"></div></div>
+    <span class="num nowrap">${format(i[value], i)}</span></div>`)}</div>`;
+}
+
+export function columnChart(rows, series, { label = (r) => r.label, format = (v) => fmt.number(v) } = {}) {
+  const max = Math.max(1, ...rows.flatMap((r) => series.map((s) => Number(r[s.key]) || 0)));
+  return html`<div class="colchart" role="img" aria-label="Grafik kolom">${rows.map((r) => html`<div class="cc-group"><div class="cc-bars">${series.map((s) => html`<div class="cc-bar ${s.cls}" style="height:${((Number(r[s.key]) || 0) / max) * 100}%" title="${s.label}: ${format(r[s.key])}"></div>`)}</div><span class="cc-label">${label(r)}</span></div>`)}</div>
+    <div class="legend" style="margin-top:10px">${series.map((s) => html`<span><i class="${s.cls}"></i>${s.label}</span>`)}</div>`;
+}
+
+// ------------------------------------------------------ module helpers
+export function moduleIcon(m, size = '') {
+  return html`<span class="mod-icon c-${m.color || 'blue'} ${size}">${icon(m.icon || 'grid')}</span>`;
+}
+
+export function lookupFetcher(url, map = (r) => r) {
+  return async (q) => (await api(url + (url.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(q))).data.map(map);
+}
+
+export function tabs(items, active) {
+  return html`<div class="tabs" role="tablist">${items.map((t) => html`<button class="tab ${t.key === active ? 'on' : ''}" role="tab" data-tab="${t.key}" aria-selected="${t.key === active}">${t.label}${t.count !== undefined ? html` <span class="badge plain" style="margin-left:4px">${t.count}</span>` : ''}</button>`)}</div>`;
+}
+
+export { qs };
