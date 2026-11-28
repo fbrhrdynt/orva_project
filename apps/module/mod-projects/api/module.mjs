@@ -32,7 +32,7 @@ const mondayOf = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return addDa
 const isPmo = (s) => s.isOrgAdmin || can(s, M, 'approve');
 const canManage = (s, p) => isPmo(s) || p.manager_id === s.user.id;
 /** SQL condition: project `p` is visible to user $n. */
-const visibleSql = (s, n) => (isPmo(s) ? `$${n}::uuid IS NOT NULL` : `(p.manager_id = $${n} OR EXISTS (SELECT 1 FROM projects.members pm WHERE pm.project_id = p.id AND pm.user_id = $${n}))`);
+const visibleSql = (s, n) => (isPmo(s) ? `$${n}::uuid IS NOT NULL` : `(p.open_to_all OR p.manager_id = $${n} OR EXISTS (SELECT 1 FROM projects.members pm WHERE pm.project_id = p.id AND pm.user_id = $${n}))`);
 
 async function logEvent(db, s, type, id, eventType, summary) {
   await db.query(`INSERT INTO projects.events(organization_id, document_type, document_id, event_type, summary, actor_id) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -89,7 +89,7 @@ async function listProjects(req, url) {
   const w = where.join(' AND ');
   const [count, rows] = await Promise.all([
     pool.query(`SELECT count(*) AS n FROM projects.projects p WHERE ${w}`, values),
-    pool.query(`SELECT p.id, p.code, p.name, p.customer_name, p.status, p.billing_type, p.budget_hours, p.start_date, p.end_date, p.manager_id, u.full_name AS manager_name, ${PROJECT_STATS}
+    pool.query(`SELECT p.id, p.code, p.name, p.customer_name, p.status, p.billing_type, p.open_to_all, p.budget_hours, p.start_date, p.end_date, p.manager_id, u.full_name AS manager_name, ${PROJECT_STATS}
                   FROM projects.projects p JOIN core.users u ON u.id = p.manager_id WHERE ${w}
                  ORDER BY CASE p.status WHEN 'active' THEN 0 WHEN 'planning' THEN 1 WHEN 'on_hold' THEN 2 ELSE 3 END, lower(p.name) LIMIT ${limit} OFFSET ${offset}`, values),
   ]);
@@ -109,6 +109,7 @@ async function projectFields(db, s, b, existing = null) {
     end_date: dateValue(b.end_date, { label: 'Target selesai' }),
     manager_id: b.manager_id || existing?.manager_id || s.user.id,
     customer_id: null, customer_name: '',
+    open_to_all: b.open_to_all === true,
   };
   if (v.start_date && v.end_date && v.end_date < v.start_date) fail(422, 'Target selesai tidak boleh sebelum tanggal mulai.');
   await assertOrgUser(db, s.organization.id, v.manager_id, 'Manajer proyek');
@@ -118,6 +119,7 @@ async function projectFields(db, s, b, existing = null) {
     v.customer_id = c.id; v.customer_name = c.name;
   }
   if (v.billing_type !== 'non_billable' && !v.customer_id) fail(422, 'Proyek yang ditagihkan wajib memiliki customer.');
+  if (v.open_to_all && v.billing_type !== 'non_billable') fail(422, 'Hanya proyek internal (tidak ditagih) yang dapat dibuka untuk semua karyawan.');
   return v;
 }
 
@@ -128,10 +130,10 @@ async function createProject(req) {
     const v = await projectFields(client, s, b);
     const code = text(b.code, { label: 'Kode proyek', max: 30 }).toUpperCase() || await nextNumber(client, s.organization.id, 'projects.project', { prefix: 'PRJ', padding: 4 });
     const { rows } = await client.query(
-      `INSERT INTO projects.projects(organization_id, code, name, description, customer_id, customer_name, manager_id, status, billing_type, default_bill_rate, budget_hours, budget_amount, start_date, end_date, currency, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+      `INSERT INTO projects.projects(organization_id, code, name, description, customer_id, customer_name, manager_id, status, billing_type, default_bill_rate, budget_hours, budget_amount, start_date, end_date, currency, created_by, open_to_all)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
       [s.organization.id, code, v.name, v.description, v.customer_id, v.customer_name, v.manager_id, v.status, v.billing_type, v.default_bill_rate, v.budget_hours, v.budget_amount, v.start_date, v.end_date,
-        await baseCurrency(s.organization.id, client), s.user.id]);
+        await baseCurrency(s.organization.id, client), s.user.id, v.open_to_all]);
     const id = rows[0].id;
     const members = new Set([v.manager_id, ...(Array.isArray(b.member_ids) ? b.member_ids : [])]);
     for (const u of members) {
@@ -155,8 +157,8 @@ async function updateProject(req, url, { id }) {
     if (v.manager_id !== p.manager_id && !isPmo(s)) fail(403, 'Hanya PMO yang dapat mengganti manajer proyek.');
     await client.query(
       `UPDATE projects.projects SET name=$2, description=$3, customer_id=$4, customer_name=$5, manager_id=$6, status=$7, billing_type=$8, default_bill_rate=$9,
-              budget_hours=$10, budget_amount=$11, start_date=$12, end_date=$13, updated_at=now() WHERE id=$1`,
-      [id, v.name, v.description, v.customer_id, v.customer_name, v.manager_id, v.status, v.billing_type, v.default_bill_rate, v.budget_hours, v.budget_amount, v.start_date, v.end_date]);
+              budget_hours=$10, budget_amount=$11, start_date=$12, end_date=$13, open_to_all=$14, updated_at=now() WHERE id=$1`,
+      [id, v.name, v.description, v.customer_id, v.customer_name, v.manager_id, v.status, v.billing_type, v.default_bill_rate, v.budget_hours, v.budget_amount, v.start_date, v.end_date, v.open_to_all]);
     await client.query(`INSERT INTO projects.members(organization_id, project_id, user_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [s.organization.id, id, v.manager_id]);
     if (v.status !== p.status) await logEvent(client, s, 'project', id, 'status', `Status proyek: ${p.status} → ${v.status}`);
     if (v.manager_id !== p.manager_id) { await logEvent(client, s, 'project', id, 'manager', 'Manajer proyek diganti'); await notify(client, s, v.manager_id, `Anda menjadi manajer proyek ${p.code}`, v.name, `/projects/${id}`); }
@@ -361,7 +363,7 @@ async function getTask(req, url, { id }) {
   const t = await loadTask(pool, s, id);
   const [comments, timesheets] = await Promise.all([
     pool.query(`SELECT c.id, c.body, c.created_at, c.author_id, u.full_name AS author_name FROM projects.task_comments c LEFT JOIN core.users u ON u.id = c.author_id WHERE c.task_id = $1 ORDER BY c.created_at`, [id]),
-    pool.query(`SELECT u.full_name, sum(x.hours) AS hours FROM projects.timesheets x JOIN core.users u ON u.id = x.user_id WHERE x.task_id = $1 GROUP BY u.full_name ORDER BY 2 DESC`, [id]),
+    pool.query(`SELECT COALESCE(u.full_name, x.worker_name) AS full_name, sum(x.hours) AS hours FROM projects.timesheets x LEFT JOIN core.users u ON u.id = x.user_id WHERE x.task_id = $1 GROUP BY 1 ORDER BY 2 DESC`, [id]),
   ]);
   return { data: { ...t, comments: comments.rows, hours_by_person: timesheets.rows, events: await events(s.organization.id, 'task', id) } };
 }
@@ -426,8 +428,9 @@ async function addComment(req, url, { id }) {
 /** Projects the user can log time on: member of an open project. */
 async function loggableProjects(db, s) {
   const { rows } = await db.query(
-    `SELECT p.id, p.code, p.name, p.billing_type, p.status FROM projects.projects p JOIN projects.members m ON m.project_id = p.id AND m.user_id = $2
-      WHERE p.organization_id = $1 AND p.status IN ('planning','active','on_hold') ORDER BY lower(p.name)`, [s.organization.id, s.user.id]);
+    `SELECT p.id, p.code, p.name, p.billing_type, p.status, p.open_to_all FROM projects.projects p
+      WHERE p.organization_id = $1 AND p.status IN ('planning','active','on_hold')
+        AND (p.open_to_all OR EXISTS (SELECT 1 FROM projects.members m WHERE m.project_id = p.id AND m.user_id = $2)) ORDER BY lower(p.name)`, [s.organization.id, s.user.id]);
   const tasks = rows.length ? await db.query(
     `SELECT id, project_id, number, title, stage FROM projects.tasks WHERE project_id = ANY($1::uuid[]) AND stage NOT IN ('cancelled') ORDER BY number`, [rows.map((r) => r.id)]) : { rows: [] };
   return rows.map((p) => ({ ...p, tasks: tasks.rows.filter((t) => t.project_id === p.id) }));
@@ -505,8 +508,8 @@ async function saveWeek(req) {
       const p = projects.get(c.project_id);
       if (!p) fail(403, `${label}: Anda bukan anggota proyek ini atau proyek sudah ditutup.`);
       if (taskId && !p.tasks.some((t) => t.id === taskId)) fail(422, `${label}: tugas bukan milik proyek ini.`);
-      await client.query(`INSERT INTO projects.timesheets(organization_id, user_id, project_id, task_id, work_date, hours, description, billable) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [s.organization.id, s.user.id, p.id, taskId, date, hours, description, p.billing_type === 'time_material']);
+      await client.query(`INSERT INTO projects.timesheets(organization_id, user_id, project_id, task_id, work_date, hours, description, billable, worker_name, entered_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$2)`,
+        [s.organization.id, s.user.id, p.id, taskId, date, hours, description, p.billing_type === 'time_material', s.user.full_name]);
       changed++;
     }
     const over = await client.query(`SELECT work_date, sum(hours) AS h FROM projects.timesheets WHERE user_id = $1 AND organization_id = $2 AND work_date BETWEEN $3 AND $4 GROUP BY work_date HAVING sum(hours) > 24`, [s.user.id, s.organization.id, start, end]);
@@ -535,14 +538,14 @@ async function submitWeek(req) {
 function approverScope(s, values) {
   const parts = [];
   if (!isPmo(s)) parts.push(`p.manager_id = $${values.indexOf(s.user.id) + 1}`);
-  if (!s.isOrgAdmin) parts.push(`x.user_id <> $${values.indexOf(s.user.id) + 1}`);
+  if (!s.isOrgAdmin) parts.push(`x.user_id IS DISTINCT FROM $${values.indexOf(s.user.id) + 1}`);
   return parts.length ? parts.join(' AND ') : `$${values.indexOf(s.user.id) + 1}::uuid IS NOT NULL`;
 }
 
-const ENTRY_SELECT = `SELECT x.id, x.user_id, u.full_name AS user_name, x.project_id, p.code AS project_code, p.name AS project_name, x.task_id, t.number AS task_number, t.title AS task_title,
+const ENTRY_SELECT = `SELECT x.id, x.user_id, x.employee_id, COALESCE(x.user_id, x.employee_id) AS worker_key, COALESCE(u.full_name, x.worker_name) AS user_name, x.entered_by, x.project_id, p.code AS project_code, p.name AS project_name, x.task_id, t.number AS task_number, t.title AS task_title,
                              x.work_date, x.hours, x.description, x.billable, x.status, x.reject_reason, x.submitted_at, x.approved_at, ap.full_name AS approved_by_name,
                              x.cost_rate, x.bill_rate, x.invoice_id, x.invoice_number
-                        FROM projects.timesheets x JOIN projects.projects p ON p.id = x.project_id JOIN core.users u ON u.id = x.user_id
+                        FROM projects.timesheets x JOIN projects.projects p ON p.id = x.project_id LEFT JOIN core.users u ON u.id = x.user_id
                         LEFT JOIN projects.tasks t ON t.id = x.task_id LEFT JOIN core.users ap ON ap.id = x.approved_by`;
 
 async function listApprovals(req, url) {
@@ -552,13 +555,13 @@ async function listApprovals(req, url) {
   values.push(oneOf(status, ['submitted', 'approved'], 'Status'));
   const where = [`x.organization_id = $1`, `x.status = $3`, approverScope(s, values)];
   if (status === 'approved') where.push(`x.approved_at > now() - interval '45 days'`);
-  const { rows } = await pool.query(`${ENTRY_SELECT} WHERE ${where.join(' AND ')} ORDER BY u.full_name, x.work_date, p.code LIMIT 1000`, values);
+  const { rows } = await pool.query(`${ENTRY_SELECT} WHERE ${where.join(' AND ')} ORDER BY COALESCE(u.full_name, x.worker_name), x.work_date, p.code LIMIT 1000`, values);
   // Group per person and week for the approval screen.
   const groups = new Map();
   for (const r of rows) {
     const wk = mondayOf(r.work_date);
-    const k = `${r.user_id}|${wk}`;
-    if (!groups.has(k)) groups.set(k, { user_id: r.user_id, user_name: r.user_name, week_start: wk, hours: 0, billable_hours: 0, entries: [] });
+    const k = `${r.worker_key}|${wk}`;
+    if (!groups.has(k)) groups.set(k, { user_id: r.user_id, employee_id: r.employee_id, user_name: r.user_name, week_start: wk, hours: 0, billable_hours: 0, entries: [] });
     const g = groups.get(k);
     g.hours = round2(g.hours + Number(r.hours)); if (r.billable) g.billable_hours = round2(g.billable_hours + Number(r.hours));
     g.entries.push({ ...r, cost_rate: undefined });
@@ -610,7 +613,7 @@ async function approvalAction(req, url, { action }) {
 function entryFilters(s, url) {
   const values = [s.organization.id, s.user.id];
   const where = ['x.organization_id = $1'];
-  where.push(isPmo(s) ? '$2::uuid IS NOT NULL' : `(x.user_id = $2 OR p.manager_id = $2)`);
+  where.push(isPmo(s) ? '$2::uuid IS NOT NULL' : `(x.user_id = $2 OR x.entered_by = $2 OR p.manager_id = $2)`);
   const add = (v, sql) => { values.push(v); where.push(sql.replace('?', `$${values.length}`)); };
   const from = dateValue(url.searchParams.get('date_from'), { label: 'Dari' }); if (from) add(from, 'x.work_date >= ?');
   const to = dateValue(url.searchParams.get('date_to'), { label: 'Sampai' }); if (to) add(to, 'x.work_date <= ?');
@@ -629,7 +632,7 @@ async function listEntries(req, url) {
   const { values, where } = entryFilters(s, url);
   const [count, rows] = await Promise.all([
     pool.query(`SELECT count(*) AS n, COALESCE(sum(x.hours), 0) AS hours, COALESCE(sum(x.hours) FILTER (WHERE x.billable), 0) AS billable FROM projects.timesheets x JOIN projects.projects p ON p.id = x.project_id WHERE ${where}`, values),
-    pool.query(`${ENTRY_SELECT.replace('x.cost_rate,', 'x.cost_rate, p.manager_id,')} WHERE ${where} ORDER BY x.work_date DESC, u.full_name, p.code LIMIT ${limit} OFFSET ${offset}`, values),
+    pool.query(`${ENTRY_SELECT.replace('x.cost_rate,', 'x.cost_rate, p.manager_id,')} WHERE ${where} ORDER BY x.work_date DESC, COALESCE(u.full_name, x.worker_name), p.code LIMIT ${limit} OFFSET ${offset}`, values),
   ]);
   const c = count.rows[0];
   return {
@@ -642,14 +645,14 @@ async function analysis(req, url) {
   const s = await requirePermission(req, M, 'read');
   const group = oneOf(url.searchParams.get('group') || 'project', ['project', 'user', 'week', 'task'], 'Pengelompokan');
   const { values, where } = entryFilters(s, url);
-  const key = { project: `p.code || ' · ' || p.name`, user: 'u.full_name', week: `to_char(date_trunc('week', x.work_date), 'YYYY-MM-DD')`, task: `p.code || '-' || COALESCE(t.number::text, '—') || ' · ' || COALESCE(t.title, 'Tanpa tugas')` }[group];
+  const key = { project: `p.code || ' · ' || p.name`, user: 'COALESCE(u.full_name, x.worker_name)', week: `to_char(date_trunc('week', x.work_date), 'YYYY-MM-DD')`, task: `p.code || '-' || COALESCE(t.number::text, '—') || ' · ' || COALESCE(t.title, 'Tanpa tugas')` }[group];
   const money = isPmo(s);
   const { rows } = await pool.query(
     `SELECT ${key} AS label, sum(x.hours) AS hours, COALESCE(sum(x.hours) FILTER (WHERE x.billable), 0) AS billable_hours,
             COALESCE(sum(x.hours) FILTER (WHERE x.status = 'approved'), 0) AS approved_hours,
             COALESCE(sum(x.hours * x.cost_rate) FILTER (WHERE x.status = 'approved'), 0) AS cost,
             COALESCE(sum(x.hours * x.bill_rate) FILTER (WHERE x.status = 'approved' AND x.billable), 0) AS value
-       FROM projects.timesheets x JOIN projects.projects p ON p.id = x.project_id JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id
+       FROM projects.timesheets x JOIN projects.projects p ON p.id = x.project_id LEFT JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id
       WHERE ${where} GROUP BY 1 ORDER BY ${group === 'week' ? '1' : '2 DESC'} LIMIT 300`, values);
   return { data: rows.map((r) => ({ label: r.label, hours: Number(r.hours), billable_hours: Number(r.billable_hours), approved_hours: Number(r.approved_hours), ...(money ? { cost: round2(r.cost), value: round2(r.value) } : {}) })), money, currency: await baseCurrency(s.organization.id) };
 }
@@ -658,7 +661,7 @@ function csvCell(v) { if (v === null || v === undefined) return ''; let x = Stri
 async function exportEntries(req, url, params, res) {
   const s = await requirePermission(req, M, 'export');
   const { values, where } = entryFilters(s, url);
-  const { rows } = await pool.query(`${ENTRY_SELECT.replace('x.cost_rate,', 'x.cost_rate, p.manager_id,')} WHERE ${where} ORDER BY x.work_date, u.full_name LIMIT 50000`, values);
+  const { rows } = await pool.query(`${ENTRY_SELECT.replace('x.cost_rate,', 'x.cost_rate, p.manager_id,')} WHERE ${where} ORDER BY x.work_date, COALESCE(u.full_name, x.worker_name) LIMIT 50000`, values);
   const cols = ['work_date', 'user_name', 'project_code', 'project_name', 'task_number', 'task_title', 'hours', 'billable', 'status', 'description', 'bill_rate', 'invoice_number'];
   const lines = [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(c === 'bill_rate' && !moneyVisible(s, r) ? '' : r[c])).join(','))];
   await audit(null, s, { action: 'EXPORT', resourceType: 'projects.timesheet', summary: `Exported ${rows.length} timesheet entries`, moduleKey: M });
@@ -672,9 +675,9 @@ async function billingPreview(req, url, { id }) {
   const p = await loadProject(pool, s, id);
   if (!canManage(s, p)) fail(403, 'Hanya manajer proyek atau PMO yang dapat melihat penagihan.');
   const [time, milestones, invoices] = await Promise.all([
-    pool.query(`SELECT t.id AS task_id, COALESCE(p2.code || '-' || t.number || ' · ' || t.title, 'Tanpa tugas') AS label, u.full_name AS user_name, x.bill_rate,
+    pool.query(`SELECT t.id AS task_id, COALESCE(p2.code || '-' || t.number || ' · ' || t.title, 'Tanpa tugas') AS label, COALESCE(u.full_name, x.worker_name) AS user_name, x.bill_rate,
                        sum(x.hours) AS hours, min(x.work_date) AS date_from, max(x.work_date) AS date_to
-                  FROM projects.timesheets x JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id LEFT JOIN projects.projects p2 ON p2.id = t.project_id
+                  FROM projects.timesheets x LEFT JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id LEFT JOIN projects.projects p2 ON p2.id = t.project_id
                  WHERE x.project_id = $1 AND x.status = 'approved' AND x.billable AND x.invoice_id IS NULL GROUP BY 1, 2, 3, 4 ORDER BY 2, 3`, [id]),
     pool.query(`SELECT id, name, amount, reached_at, due_date FROM projects.milestones WHERE project_id = $1 AND invoice_id IS NULL AND amount > 0 ORDER BY sequence, due_date NULLS LAST`, [id]),
     pool.query(`SELECT invoice_id, max(invoice_number) AS invoice_number, sum(amount) AS amount, max(kind) AS kind FROM (
@@ -706,8 +709,8 @@ async function createInvoice(req, url, { id }) {
       const to = dateValue(b.date_to, { label: 'Tagih sampai tanggal' }) || today();
       const group = oneOf(b.group_by || 'task', ['task', 'user', 'project'], 'Rincian per');
       const { rows } = await client.query(
-        `SELECT x.id, x.hours, x.bill_rate, x.work_date, u.full_name AS user_name, t.number AS task_number, t.title AS task_title
-           FROM projects.timesheets x JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id
+        `SELECT x.id, x.hours, x.bill_rate, x.work_date, COALESCE(u.full_name, x.worker_name) AS user_name, t.number AS task_number, t.title AS task_title
+           FROM projects.timesheets x LEFT JOIN core.users u ON u.id = x.user_id LEFT JOIN projects.tasks t ON t.id = x.task_id
           WHERE x.project_id = $1 AND x.status = 'approved' AND x.billable AND x.invoice_id IS NULL AND x.work_date <= $2 ORDER BY x.work_date FOR UPDATE OF x`, [id, to]);
       if (!rows.length) fail(409, 'Tidak ada jam kerja disetujui yang belum ditagihkan sampai tanggal tersebut.');
       const zero = rows.find((r) => Number(r.bill_rate) <= 0);
@@ -801,6 +804,102 @@ async function overview(req) {
   return { data: await computeOverview(s) };
 }
 
+
+// ------------------------------------------------- quick log & crew entry
+/** Resolve the worker an entry is for: 'me' or an HR employee of the session's crew. */
+async function resolveWorker(db, s, worker) {
+  if (!worker || worker === 'me') return { user_id: s.user.id, employee_id: null, name: s.user.full_name, self: true, key: s.user.id };
+  requireUuid(worker, 'Karyawan');
+  const crew = await hr.crewFor(s, db);
+  const e = crew.find((c) => c.id === worker);
+  if (!e) fail(403, 'Karyawan ini bukan anggota tim Anda. Mandor hanya dapat mencatat jam untuk bawahannya (struktur atasan di HR).');
+  if (e.user_id === s.user.id) return { user_id: s.user.id, employee_id: e.id, name: s.user.full_name, self: true, key: s.user.id };
+  return { user_id: e.user_id || null, employee_id: e.id, name: e.full_name, self: false, key: e.user_id || e.id };
+}
+
+async function crew(req) {
+  const s = await requirePermission(req, M, 'read');
+  return { data: await hr.crewFor(s) };
+}
+
+async function getDay(req, url) {
+  const s = await requirePermission(req, M, 'read');
+  const date = dateValue(url.searchParams.get('date'), { label: 'Tanggal' }) || today();
+  const w = await resolveWorker(pool, s, url.searchParams.get('worker'));
+  const week = mondayOf(date);
+  const [entries, weekTotal, projectsRows, crewRows, off] = await Promise.all([
+    pool.query(`${ENTRY_SELECT} WHERE x.organization_id = $1 AND COALESCE(x.user_id, x.employee_id) = $2 AND x.work_date = $3 ORDER BY x.created_at`, [s.organization.id, w.key, date]),
+    pool.query(`SELECT COALESCE(sum(hours), 0) AS h, count(*) FILTER (WHERE status = 'draft') AS drafts FROM projects.timesheets WHERE organization_id = $1 AND COALESCE(user_id, employee_id) = $2 AND work_date BETWEEN $3 AND $4`, [s.organization.id, w.key, week, addDays(week, 6)]),
+    loggableProjects(pool, s),
+    hr.crewFor(s),
+    w.user_id ? hr.leaveAndHolidays(s.organization.id, w.user_id, date, date) : hr.leaveAndHolidays(s.organization.id, NIL, date, date),
+  ]);
+  return {
+    data: {
+      date, week_start: week, worker: { id: w.employee_id, name: w.name, self: w.self },
+      entries: entries.rows.map((e) => ({ ...e, cost_rate: undefined, bill_rate: undefined, can_delete: e.status === 'draft' || (e.status === 'submitted' && !w.self && e.entered_by === s.user.id) })),
+      week_hours: Number(weekTotal.rows[0].h), week_drafts: Number(weekTotal.rows[0].drafts),
+      projects: projectsRows, crew: crewRows.filter((c) => c.user_id !== s.user.id),
+      holiday: off.holidays[0]?.name || null, leave: off.leave[0] ? off.leave[0].leave_type_name : null,
+    },
+  };
+}
+
+async function quickLog(req) {
+  const s = await requirePermission(req, M, 'read');
+  const b = await readJson(req);
+  return tx(async (client) => {
+    const w = await resolveWorker(client, s, b.worker);
+    const date = dateValue(b.work_date, { label: 'Tanggal', required: true });
+    if (date > addDays(today(), 1)) fail(422, 'Jam kerja tidak dapat dicatat untuk tanggal yang akan datang.');
+    const hours = decimal(b.hours, { label: 'Jam', min: 0.25, max: 24, places: 2, required: true });
+    const description = text(b.description, { label: 'Keterangan', max: 1000 });
+    const p = (await loggableProjects(client, s)).find((x) => x.id === b.project_id);
+    if (!p) fail(403, 'Proyek tidak ditemukan atau Anda tidak dapat mencatat jam di proyek ini.');
+    if (!w.self && !p.open_to_all && w.user_id && !(await isMember(client, p.id, w.user_id))) fail(422, `${w.name} bukan anggota proyek ini.`);
+    const taskId = b.task_id || null;
+    if (taskId && !p.tasks.some((t) => t.id === requireUuid(taskId, 'Tugas'))) fail(422, 'Tugas bukan milik proyek ini.');
+    const existing = (await client.query(
+      `SELECT * FROM projects.timesheets WHERE COALESCE(user_id, employee_id) = $1 AND project_id = $2 AND COALESCE(task_id, '${NIL}'::uuid) = COALESCE($3::uuid, '${NIL}'::uuid) AND work_date = $4 FOR UPDATE`,
+      [w.key, p.id, taskId, date])).rows[0];
+    let id;
+    if (existing) {
+      const crewAppend = !w.self && existing.status === 'submitted' && existing.entered_by === s.user.id;
+      if (existing.status !== 'draft' && !crewAppend) fail(409, 'Jam pada aktivitas & tanggal ini sudah diajukan/disetujui. Hubungi manajer untuk koreksi.');
+      const total = round2(Number(existing.hours) + hours);
+      if (total > 24) fail(422, 'Total jam untuk aktivitas ini melebihi 24 jam.');
+      await client.query(`UPDATE projects.timesheets SET hours = $2, description = $3, reject_reason = '', updated_at = now() WHERE id = $1`,
+        [existing.id, total, [existing.description, description].filter(Boolean).join('; ').slice(0, 1000)]);
+      id = existing.id;
+    } else {
+      const { rows } = await client.query(
+        `INSERT INTO projects.timesheets(organization_id, user_id, employee_id, worker_name, entered_by, project_id, task_id, work_date, hours, description, billable, status, submitted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [s.organization.id, w.user_id, w.user_id ? null : w.employee_id, w.name, s.user.id, p.id, taskId, date, hours, description, p.billing_type === 'time_material', w.self ? 'draft' : 'submitted', w.self ? null : new Date()]);
+      id = rows[0].id;
+    }
+    const day = await client.query(`SELECT sum(hours) AS h FROM projects.timesheets WHERE organization_id = $1 AND COALESCE(user_id, employee_id) = $2 AND work_date = $3`, [s.organization.id, w.key, date]);
+    if (Number(day.rows[0].h) > 24) fail(422, `Total jam ${w.name} pada ${date} melebihi 24 jam.`);
+    if (!w.self) {
+      const mgr = await client.query(`SELECT manager_id FROM projects.projects WHERE id = $1`, [p.id]);
+      await notify(client, s, mgr.rows[0].manager_id, 'Timesheet kru menunggu persetujuan', `${w.name} · ${date} · ${hours} jam (dicatat ${s.user.full_name})`, '/projects/timesheets/approvals');
+      if (w.user_id) await notify(client, s, w.user_id, 'Jam kerja Anda dicatat oleh atasan', `${p.code} · ${date} · ${hours} jam`, '/projects/timesheets/quick');
+    }
+    return { status: 201, body: { data: { id } } };
+  });
+}
+
+async function deleteEntry(req, url, { id }) {
+  const s = await requirePermission(req, M, 'read');
+  const { rows } = await pool.query(`SELECT * FROM projects.timesheets WHERE id = $1 AND organization_id = $2`, [requireUuid(id, 'Entri'), s.organization.id]);
+  const e = rows[0];
+  if (!e || (e.user_id !== s.user.id && e.entered_by !== s.user.id)) fail(404, 'Entri tidak ditemukan.');
+  const own = e.user_id === s.user.id;
+  if (!(e.status === 'draft' || (e.status === 'submitted' && !own && e.entered_by === s.user.id))) fail(409, 'Entri yang sudah diajukan/disetujui tidak dapat dihapus.');
+  await pool.query(`DELETE FROM projects.timesheets WHERE id = $1`, [id]);
+  return { data: { ok: true } };
+}
+
 const match = createRouter('/api/projects', [
   ['GET', '/health', async () => { await pool.query('SELECT 1 FROM projects.projects LIMIT 1'); return { status: 'ok', module: 'projects' }; }],
   ['GET', '/overview', overview],
@@ -824,6 +923,10 @@ const match = createRouter('/api/projects', [
   ['POST', '/tasks/:id/move', moveTask],
   ['POST', '/tasks/:id/comments', addComment],
   ['GET', '/timesheet/week', getWeek],
+  ['GET', '/timesheet/day', getDay],
+  ['GET', '/timesheet/crew', crew],
+  ['POST', '/timesheet/log', quickLog],
+  ['DELETE', '/timesheet/entries/:id', deleteEntry],
   ['PUT', '/timesheet/week', saveWeek],
   ['POST', '/timesheet/week/submit', submitWeek],
   ['GET', '/timesheet/approvals', listApprovals],

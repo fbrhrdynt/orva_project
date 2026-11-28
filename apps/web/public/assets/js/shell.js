@@ -23,7 +23,10 @@ const CONSOLE_NAV = () => [
     { label: 'Notifikasi', href: '/notifications', icon: 'bell', match: /^\/notifications/ },
   ] },
   { label: 'Modul aktif', items: state.me.modules.filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
-  ...(state.me.can_manage_settings ? [{ label: 'Administrasi', items: [{ label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] }] : []),
+  { label: 'Pengaturan', items: [
+    { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
+    ...(state.me.can_manage_settings ? [{ label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] : []),
+  ] },
 ];
 
 // ------------------------------------------------------------- frame
@@ -39,6 +42,7 @@ export function topbarTemplate() {
           <a class="tb-btn" href="/" data-home title="Main Dashboard" aria-label="Main Dashboard">${icon('home')}</a>
           <button class="tb-btn" data-notifications aria-label="Notifikasi" title="Notifikasi">${icon('bell')}<span class="dot hidden" data-unread></span></button>
           ${state.me.can_manage_settings ? html`<a class="tb-btn" href="/admin" data-external title="Settings Center" aria-label="Settings Center">${icon('settings')}</a>` : ''}
+          ${state.me.organization.logo_url ? html`<a class="tb-company" href="/settings/company" title="${state.me.organization.name}"><img src="${state.me.organization.logo_url}" alt="${state.me.organization.name}"></a>` : ''}
           <button class="tb-org" data-user-menu aria-label="Akun dan organisasi"><span class="avatar">${fmt.initials(state.me.user.full_name)}</span>
             <span class="who"><b>${state.me.user.full_name}</b><small>${state.me.organization.name}</small></span>${icon('down', 'sm')}</button>
         </div>
@@ -94,10 +98,10 @@ export function setModule(moduleKey) {
   app.classList.remove('no-sidebar');
   render(sidebar, html`
     ${meta ? html`<div class="sb-head">${moduleIcon(meta, 'sm')}<div><b>${meta.name}</b><small>${meta.description}</small></div></div>`
-      : html`<div class="sb-head"><span class="mod-icon c-blue">${icon('home')}</span><div><b>${state.me.organization.name}</b><small>ORVA Workspace</small></div></div>`}
+      : html`<div class="sb-head">${state.me.organization.logo_url ? html`<span class="company-logo"><img src="${state.me.organization.logo_url}" alt=""></span>` : html`<span class="mod-icon c-blue">${icon('building')}</span>`}<div><b>${state.me.organization.name}</b><small>ORVA Workspace</small></div></div>`}
     ${meta ? html`<div class="sb-group"><a class="sb-link" href="/" data-match="^/$">${icon('home')}<span>Main Dashboard</span></a></div>` : ''}
-    ${nav.map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
-      ${g.items.map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
+    ${nav.filter((g) => !g.when || g.when()).map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
+      ${g.items.filter((it) => !it.when || it.when()).map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
   highlightNav();
 }
 
@@ -274,6 +278,7 @@ function openUserMenu(anchor) {
     { heading: me.user.email },
     { heading: 'Organisasi' }, ...orgItems,
     { sep: true },
+    { label: 'Profil Perusahaan', icon: 'building', action: () => go('/settings/company') },
     ...(me.can_manage_settings ? [{ label: 'Settings Center', icon: 'settings', action: () => { location.href = '/admin'; } }] : []),
     { label: 'Keluar', icon: 'logout', action: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {}); location.href = '/login'; } },
   ]);

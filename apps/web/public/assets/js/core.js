@@ -19,6 +19,17 @@ export function html(strings, ...values) {
   return new Raw(out);
 }
 export function render(el, template) { el.innerHTML = toHtml(template); return el; }
+/**
+ * Views that re-render themselves in place call this first: the second and
+ * later calls swap `el` for a clean node, so event listeners bound to `el`
+ * by the previous render do not pile up (duplicate drawers, double requests).
+ */
+export function freshView(el) {
+  if (!el.dataset.view) { el.dataset.view = '1'; return el; }
+  const n = document.createElement('div'); n.dataset.view = '1';
+  el.replaceWith(n);
+  return n;
+}
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 

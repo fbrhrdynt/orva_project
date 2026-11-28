@@ -1,6 +1,7 @@
 // Inventory views: overview, stock, product stock, operations (receipts,
 // deliveries, transfers, stock counts), ledger, warehouses and locations.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today } from '../core.js';
+import { letterhead } from './settings.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, collect, validate, timeline, barList, emptyState, errorState, loadingBlock, attachLookup, lookupFetcher } from '../components.js';
 import { registerNav, can, canUse, state } from '../shell.js';
 
@@ -93,6 +94,7 @@ export async function stock(el) {
 }
 
 export async function productStock(el, id) {
+  el = freshView(el);
   render(el, html`<div class="page">${loadingBlock()}</div>`);
   let d;
   try { d = (await api(`/api/inventory/stock/${id}`)).data; } catch (e) { render(el, html`<div class="page">${errorState(e.message, false)}</div>`); return; }
@@ -357,7 +359,7 @@ export async function printOperation(el, id) {
   const title = { receipt: 'BUKTI PENERIMAAN BARANG', delivery: 'SURAT JALAN', internal: 'TRANSFER STOK', adjustment: 'BERITA ACARA STOCK OPNAME' }[d.operation_type];
   render(el, html`<div class="no-print" style="padding:14px 24px;display:flex;gap:8px;justify-content:center"><button class="btn primary" data-print>${icon('printer', 'sm')} Cetak / Simpan PDF</button><a class="btn" href="/inventory/operations/${id}">Kembali</a></div>
     <div class="print-doc card" style="margin-bottom:30px">
-      <div class="print-head"><div><div style="font-weight:800;font-size:20px">${org.name}</div><div class="muted small" style="white-space:pre-wrap">${[p.address, p.phone].filter(Boolean).join('\n')}</div></div>
+      <div class="print-head">${letterhead()}
         <div style="text-align:right"><h1 style="font-size:20px">${title}</h1><div style="font-weight:700;font-size:15px">${d.number}</div><div class="muted small">${STATUS[d.status]}</div></div></div>
       <dl class="kv" style="grid-template-columns:150px auto"><dt>${TYPES[d.operation_type].partner}</dt><dd>${d.partner_name || '—'}</dd><dt>Dokumen sumber</dt><dd>${d.origin || '—'}</dd>
         <dt>Dari</dt><dd>${d.source_code}</dd><dt>Ke</dt><dd>${d.destination_code}</dd><dt>Tanggal</dt><dd>${fmt.date(d.done_at || d.scheduled_date)}</dd></dl>

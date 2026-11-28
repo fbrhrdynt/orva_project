@@ -1,6 +1,6 @@
 // HR views: self-service, overview, employees, org chart, leave, calendar,
 // attendance, expense claims and configuration.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today } from '../core.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, timeline, barList, emptyState, errorState, loadingBlock } from '../components.js';
 import { registerNav, can, state } from '../shell.js';
 
@@ -21,11 +21,13 @@ registerNav(M, [
   { label: 'Karyawan', items: [{ label: 'Direktori Karyawan', href: '/hr/employees', icon: 'users' }, { label: 'Struktur Organisasi', href: '/hr/org-chart', icon: 'layers' }] },
   { label: 'Kehadiran', items: [{ label: 'Cuti & Izin', href: '/hr/leave', icon: 'calendar' }, { label: 'Kalender Cuti', href: '/hr/leave-calendar', icon: 'clock' }, { label: 'Absensi', href: '/hr/attendance', icon: 'checkCircle' }] },
   { label: 'Keuangan', items: [{ label: 'Klaim Biaya', href: '/hr/expenses', icon: 'receipt' }] },
+  { label: 'Payroll', when: () => isHr(), items: [{ label: 'Proses Payroll', href: '/hr/payroll', icon: 'money', match: /^\/hr\/(payroll\/?$|payroll\/[0-9a-f-]{36}|payslips)/ }, { label: 'Data Gaji Karyawan', href: '/hr/payroll/salaries', icon: 'users' }, { label: 'Komponen & Pengaturan', href: '/hr/payroll/settings', icon: 'settings' }] },
   { label: 'Konfigurasi', items: [{ label: 'Departemen & Jabatan', href: '/hr/config/structure', icon: 'building' }, { label: 'Jenis Cuti & Jatah', href: '/hr/config/leave', icon: 'percent' }, { label: 'Hari Libur', href: '/hr/config/holidays', icon: 'calendar' }] },
 ]);
 
 // ----------------------------------------------------------- self-service
 export async function me(el) {
+  el = freshView(el);
   render(el, html`<div class="page">${loadingBlock()}</div>`);
   const d = (await api('/api/hr/me')).data;
   if (!d.employee) {
@@ -46,10 +48,12 @@ export async function me(el) {
       <div class="card"><div class="card-head"><h3>Pengajuan cuti saya</h3><a class="btn sm ghost" href="/hr/leave?scope=mine">Semua</a></div><div class="card-body flush">${leave.data.length ? html`<div class="table-wrap"><table class="data"><tbody>${leave.data.map((r) => html`<tr><td><b>${r.leave_type_name}</b><div class="secondary-text">${r.number}</div></td><td class="nowrap">${fmt.date(r.date_from)} – ${fmt.date(r.date_to)}</td><td class="num">${fmt.number(r.days, 1)} hari</td><td>${badge(...LEAVE_STATUS[r.status])}</td><td>${['submitted', 'approved'].includes(r.status) && r.date_from > today() ? html`<button class="btn sm ghost" data-cancel-leave="${r.id}">Batalkan</button>` : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada pengajuan.</p>`}</div></div>
       <div class="card"><div class="card-head"><h3>Klaim biaya saya</h3><a class="btn sm ghost" href="/hr/expenses?scope=mine">Semua</a></div><div class="card-body flush">${claims.data.length ? html`<div class="table-wrap"><table class="data"><tbody>${claims.data.map((c) => html`<tr class="clickable" data-href="/hr/expenses/${c.id}"><td><b>${c.title}</b><div class="secondary-text">${c.number}</div></td><td>${badge(...CLAIM_STATUS[c.status])}</td><td class="num">${money(c.total, c.currency)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada klaim.</p>`}</div></div>
     </div><div class="stack">
+      <div class="card" data-payslips><div class="card-head"><h3>Slip gaji saya</h3></div><div class="card-body flush"><p class="muted small" style="padding:14px 18px;margin:0">Memuat…</p></div></div>
       <div class="card"><div class="card-head"><h3>Saldo cuti ${today().slice(0, 4)}</h3></div><div class="card-body flush"><ul class="list-plain">${d.balances.map((b) => html`<li><span class="grow"><b>${b.name}</b><br><span class="muted small">${b.requires_allocation ? `terpakai ${fmt.number(b.taken, 1)} dari ${fmt.number(b.allocated, 1)}` : `tanpa jatah · terpakai ${fmt.number(b.taken, 1)} hari`}</span></span>${b.requires_allocation ? html`<b>${fmt.number(b.remaining, 1)}</b>` : ''}</li>`)}</ul></div></div>
       <div class="card"><div class="card-head"><h3>Data saya</h3></div><div class="card-body"><dl class="kv"><dt>Atasan</dt><dd>${e.manager_name || '—'}</dd><dt>Tipe</dt><dd>${TYPES[e.employment_type]}</dd><dt>Mulai bekerja</dt><dd>${fmt.date(e.hire_date)}</dd>${e.contract_end_date ? html`<dt>Akhir kontrak</dt><dd>${fmt.date(e.contract_end_date)}</dd>` : ''}<dt>Email kantor</dt><dd>${e.work_email || '—'}</dd><dt>Rekening</dt><dd>${e.bank_account || '—'}</dd></dl><p class="muted small" style="margin:12px 0 0">Perubahan data pribadi dilakukan oleh HR.</p></div></div>
     </div></div></div>`);
   rowLinks(el);
+  api('/api/hr/payroll/my-payslips').then((r) => render($('[data-payslips] .card-body', el), r.data.length ? html`<ul class="list-plain">${r.data.map((p) => html`<li><a class="li-link" href="/hr/payslips/${p.id}"><span class="grow"><b>${fmt.month(p.period)}</b><br><span class="muted small">${p.status === 'paid' ? 'Dibayar' : 'Dikonfirmasi'} · ${fmt.date(p.pay_date)}</span></span><b>${money(p.net, p.currency)}</b></a></li>`)}</ul>` : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada slip gaji.</p>`)).catch(() => {});
   el.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => busy(b, async () => { await api(`/api/hr/me/${b.dataset.att}`, { method: 'POST', body: {} }); toast(b.dataset.att === 'check-in' ? 'Check-in tercatat' : 'Check-out tercatat'); me(el); })));
   $('[data-leave]', el).addEventListener('click', () => leaveModal(d.balances, () => me(el)));
   $('[data-claim]', el).addEventListener('click', () => navigate('/hr/expenses/new'));
@@ -153,6 +157,7 @@ export const newEmployee = (el) => employeeForm(el);
 export async function editEmployee(el, id) { employeeForm(el, (await api(`/api/hr/employees/${id}`)).data); }
 
 export async function employee(el, id) {
+  el = freshView(el);
   render(el, html`<div class="page">${loadingBlock()}</div>`);
   let e;
   try { e = (await api(`/api/hr/employees/${id}`)).data; } catch (err) { render(el, html`<div class="page">${errorState(err.message, false)}</div>`); return; }
@@ -255,6 +260,7 @@ export async function leaveCalendar(el) {
 
 // -------------------------------------------------------------- attendance
 export async function attendance(el) {
+  el = freshView(el);
   const q = query(); const from = q.date_from || `${today().slice(0, 7)}-01`; const to = q.date_to || today();
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Absensi' }), title: 'Absensi', description: can(M, 'update') ? 'Check-in/out karyawan; HR dapat mengoreksi.' : 'Riwayat kehadiran Anda.',
     actions: html`<a class="btn" href="/hr/me">${icon('clock', 'sm')} Check-in / out</a>${can(M, 'update') ? html`<button class="btn primary" data-new>${icon('edit', 'sm')} Koreksi absensi</button>` : ''}` })}
@@ -350,6 +356,7 @@ export async function claim(el, id) {
 
 // ----------------------------------------------------------- configuration
 export async function configStructure(el) {
+  el = freshView(el);
   const [deps, pos] = await Promise.all([api('/api/hr/structure/departments?all=1'), api('/api/hr/structure/positions?all=1')]);
   const canEdit = can(M, 'update');
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Konfigurasi' }, { label: 'Departemen & Jabatan' }), title: 'Departemen & Jabatan' })}
@@ -368,6 +375,7 @@ export async function configStructure(el) {
 }
 
 export async function configLeave(el) {
+  el = freshView(el);
   const types = (await api('/api/hr/leave-types')).data;
   const fields = [{ name: 'code', label: 'Kode', required: true, max: 20 }, { name: 'name', label: 'Nama', required: true }, { name: 'days_per_year', label: 'Jatah per tahun (hari)', type: 'number', min: 0 }, { name: 'requires_allocation', label: 'Jatah', type: 'checkbox', checkboxLabel: 'Dibatasi jatah tahunan' }, { name: 'paid', label: 'Dibayar', type: 'checkbox', checkboxLabel: 'Cuti dibayar' }, { name: 'active', label: 'Status', type: 'checkbox', checkboxLabel: 'Aktif' }];
   render(el, html`<div class="page narrow">${pageHeader({ crumbs: crumbs({ label: 'Konfigurasi' }, { label: 'Jenis Cuti & Jatah' }), title: 'Jenis Cuti & Jatah',
@@ -385,6 +393,7 @@ export async function configLeave(el) {
 }
 
 export async function configHolidays(el) {
+  el = freshView(el);
   const year = Number(query().year) || Number(today().slice(0, 4));
   const rows = (await api(`/api/hr/holidays?year=${year}`)).data;
   render(el, html`<div class="page narrow">${pageHeader({ crumbs: crumbs({ label: 'Konfigurasi' }, { label: 'Hari Libur' }), title: `Hari Libur ${year}`, description: 'Tidak dihitung sebagai hari kerja pada pengajuan cuti.',

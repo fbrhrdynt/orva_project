@@ -4,6 +4,7 @@ import { pool } from '../lib/db.mjs';
 import { createRouter, fail, isUuid, readJson, assertSameOrigin, sendJson, HttpError } from '../lib/http.mjs';
 import { requireSession, modulePermissions, hasModule } from '../lib/session.mjs';
 import { implementedModules } from '../modules.mjs';
+import { logoUrl } from './company.mjs';
 
 export const PLATFORM_VERSION = '0.2.0.0';
 
@@ -29,7 +30,7 @@ async function me(req) {
   const preferences = Object.fromEntries(prefs.rows.map((r) => [r.preference_key, r.preference_value]));
   return {
     user: s.user,
-    organization: { id: s.organization.id, name: s.organization.name, profile: s.organization.profile },
+    organization: { id: s.organization.id, name: s.organization.name, profile: s.organization.profile, logo_url: await logoUrl(s.organization.id) },
     membership: { role: s.membership.role, is_admin: s.isOrgAdmin },
     organizations: orgs.rows,
     modules: modules.rows.map((m) => ({

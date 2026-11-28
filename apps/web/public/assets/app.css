@@ -45,6 +45,15 @@ svg.i.sm { width: 15px; height: 15px; } svg.i.lg { width: 22px; height: 22px; }
 .topbar .tb-btn .dot { position: absolute; top: 6px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; }
 .brand { display: flex; align-items: baseline; gap: 0; color: #fff; font-weight: 800; font-size: 19px; letter-spacing: -.03em; padding: 0 4px; }
 .brand:hover { color: #fff; }
+.tb-company { display: inline-flex; align-items: center; justify-content: center; height: 34px; max-width: 120px; padding: 3px 8px; background: #fff; border-radius: 8px; }
+.tb-company img { max-height: 28px; max-width: 104px; object-fit: contain; display: block; }
+.company-logo { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 40px; flex: none; border-radius: 10px; background: #fff; border: 1px solid var(--border); overflow: hidden; }
+.company-logo img { max-width: 58px; max-height: 34px; object-fit: contain; }
+.logo-drop { display: flex; align-items: center; gap: 18px; }
+.logo-preview { width: 160px; height: 96px; border: 1px dashed var(--border-strong, #c6cdda); border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #fff; overflow: hidden; }
+.logo-preview img { max-width: 140px; max-height: 80px; object-fit: contain; }
+.print-logo { max-height: 56px; max-width: 200px; object-fit: contain; display: block; margin-bottom: 8px; }
+@media (max-width: 720px) { .tb-company { display: none; } }
 .brand b { color: #7f9bff; }
 .tb-module { display: flex; align-items: center; gap: 8px; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--navy-3); color: #fff; font-weight: 650; white-space: nowrap; }
 .tb-module .chip { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }

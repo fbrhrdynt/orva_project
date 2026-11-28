@@ -21,6 +21,9 @@
     "module/mod-finance/migrations/100_finance_foundation.sql",
     "module/mod-hr/migrations/100_hr_foundation.sql",
     "module/mod-projects/migrations/100_projects_foundation.sql",
-    "module/mod-sales/migrations/101_sales_cancel_draft_invoice.sql"
+    "module/mod-sales/migrations/101_sales_cancel_draft_invoice.sql",
+    "platform/migrations/103_organization_branding.sql",
+    "module/mod-projects/migrations/101_projects_operator_time.sql",
+    "module/mod-hr/migrations/101_hr_payroll.sql"
   ]
 }

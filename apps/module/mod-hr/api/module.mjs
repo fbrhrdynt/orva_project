@@ -12,6 +12,7 @@ import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, deci
 import { requirePermission, requireSession, hasModule, can } from '../../../platform/lib/session.mjs';
 import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
 import { baseCurrency } from '../../../platform/lib/settings.mjs';
+import { payrollRoutes } from './payroll.mjs';
 
 export const key = 'hr';
 const M = key;
@@ -742,6 +743,7 @@ const match = createRouter('/api/hr', [
   ['GET', '/expenses/:id', getClaim],
   ['PUT', '/expenses/:id', saveClaim],
   ['POST', '/expenses/:id/actions/:action', claimAction],
+  ...payrollRoutes,
 ]);
 
 export function handleApi(req, res, pathname) {
@@ -774,6 +776,24 @@ export { isUuid };
 // ------------------------------------------------------ contract for modules
 /** Read-only HR facts for other modules (Projects timesheets). */
 export const contract = {
+  /**
+   * Crew a user may log time for: every active employee for HR officers,
+   * otherwise the employees reporting (directly or indirectly) to the user's
+   * own employee record. Includes employees without an ORVA login.
+   */
+  async crewFor(session, db = pool) {
+    const orgId = session.organization.id;
+    if (isHrOfficer(session) && hasModule(session, M)) {
+      const { rows } = await db.query(`SELECT id, full_name, employee_number, user_id FROM hr.employees WHERE organization_id = $1 AND status = 'active' ORDER BY lower(full_name)`, [orgId]);
+      return rows;
+    }
+    const { rows } = await db.query(
+      `WITH RECURSIVE me AS (SELECT id FROM hr.employees WHERE organization_id = $1 AND user_id = $2 AND status = 'active'),
+       crew AS (SELECT e.id, 1 AS depth FROM hr.employees e JOIN me ON e.manager_id = me.id WHERE e.status = 'active'
+                UNION SELECT e.id, c.depth + 1 FROM hr.employees e JOIN crew c ON e.manager_id = c.id WHERE e.status = 'active' AND c.depth < 10)
+       SELECT DISTINCT e.id, e.full_name, e.employee_number, e.user_id FROM hr.employees e JOIN crew c ON c.id = e.id ORDER BY e.full_name`, [orgId, session.user.id]);
+    return rows;
+  },
   /** Approved/pending leave of the employee linked to a user, and holidays, in a date range. */
   async leaveAndHolidays(orgId, userId, from, to, db = pool) {
     const [leave, holidays] = await Promise.all([

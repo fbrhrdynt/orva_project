@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleIdentityApi } from '../platform/api/identity.mjs';
 import { handleConsoleApi } from '../platform/api/console.mjs';
+import { handleCompanyApi } from '../platform/api/company.mjs';
 import { implementedModules, initModules } from '../platform/modules.mjs';
 import { getSession } from '../platform/lib/session.mjs';
 import { sendJson } from '../platform/lib/http.mjs';
@@ -33,7 +34,7 @@ const BASE_HEADERS = {
 const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
 
 // Client-side routes rendered by the Console SPA (deep links and refresh work).
-const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/, /^\/inventory(\/.*)?$/, /^\/procurement(\/.*)?$/, /^\/finance(\/.*)?$/, /^\/hr(\/.*)?$/, /^\/projects(\/.*)?$/];
+const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/, /^\/inventory(\/.*)?$/, /^\/procurement(\/.*)?$/, /^\/finance(\/.*)?$/, /^\/hr(\/.*)?$/, /^\/projects(\/.*)?$/, /^\/settings(\/.*)?$/];
 const LEGACY_REDIRECTS = { '/dashboard': '/', '/index.html': '/', '/home': '/' };
 
 function resolveInside(base, relative) {
@@ -64,6 +65,7 @@ function redirect(res, location) {
 async function handleApi(req, res, pathname) {
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
   if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
+  if (await handleCompanyApi(req, res, pathname)) return true;
   for (const m of implementedModules) {
     if (await m.handleApi(req, res, pathname)) return true;
   }

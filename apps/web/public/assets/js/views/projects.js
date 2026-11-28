@@ -1,7 +1,7 @@
 // Projects views: overview, project list/form/detail (tasks board,
 // milestones, members, timesheets, billing), task detail, my tasks,
 // weekly timesheet, approvals, timesheet analysis and personnel rates.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today } from '../core.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, bindLookups, lookupFetcher, timeline, barList, emptyState, errorState, loadingBlock, tabs } from '../components.js';
 import { registerNav, can, state } from '../shell.js';
 
@@ -26,7 +26,7 @@ const errBox = (root, err) => { const b = $('[data-err]', root); if (!b) { toast
 registerNav(M, [
   { items: [{ label: 'Overview', href: '/projects', icon: 'home', match: /^\/projects\/?$/ }, { label: 'Tugas Saya', href: '/projects/my-tasks', icon: 'check' }] },
   { label: 'Proyek', items: [{ label: 'Daftar Proyek', href: '/projects/list', icon: 'kanban', match: /^\/projects\/(list|new|[0-9a-f-]{36}|tasks\/.+)/ }] },
-  { label: 'Timesheet', items: [{ label: 'Timesheet Saya', href: '/projects/timesheets', icon: 'clock', match: /^\/projects\/timesheets\/?$/ }, { label: 'Persetujuan', href: '/projects/timesheets/approvals', icon: 'shield' }, { label: 'Analisis Jam', href: '/projects/timesheets/analysis', icon: 'chart' }] },
+  { label: 'Timesheet', items: [{ label: 'Catat Cepat', href: '/projects/timesheets/quick', icon: 'plus' }, { label: 'Timesheet Mingguan', href: '/projects/timesheets', icon: 'clock', match: /^\/projects\/timesheets\/?$/ }, { label: 'Persetujuan', href: '/projects/timesheets/approvals', icon: 'shield' }, { label: 'Analisis Jam', href: '/projects/timesheets/analysis', icon: 'chart' }] },
   { label: 'Konfigurasi', items: [{ label: 'Tarif Personel', href: '/projects/config/rates', icon: 'money' }] },
 ]);
 
@@ -84,6 +84,7 @@ async function projectForm(el, existing = null) {
     { name: 'manager_id', label: 'Manajer proyek', type: 'select', required: true, options: users.map((u) => ({ value: u.id, label: u.full_name })) },
     { name: 'status', label: 'Status', type: 'select', required: true, options: Object.entries(STATUS).map(([value, [label]]) => ({ value, label })) },
     { name: 'billing_type', label: 'Penagihan', type: 'select', required: true, options: Object.entries(BILLING).map(([value, label]) => ({ value, label })) },
+    { name: 'open_to_all', label: 'Akses timesheet', type: 'checkbox', checkboxLabel: 'Terbuka untuk semua karyawan (proyek internal)', help: 'Cocok untuk aktivitas operasional, mis. Operasional Gudang: semua karyawan dapat mencatat jam tanpa ditambahkan sebagai anggota.' },
     { name: 'default_bill_rate', label: 'Tarif tagih per jam', type: 'number', min: 0, help: 'Dipakai untuk semua anggota kecuali diatur khusus per anggota.' },
     { name: 'budget_hours', label: 'Anggaran jam', type: 'number', min: 0 },
     { name: 'budget_amount', label: 'Anggaran biaya / nilai kontrak', type: 'number', min: 0 },
@@ -118,7 +119,7 @@ export async function project(el, id) {
   items.push({ key: 'history', label: 'Riwayat' });
   const totalTasks = STAGES.reduce((a, [k]) => a + st.tasks[k], 0);
   render(el, html`<div class="page wide">${pageHeader({ crumbs: crumbs({ label: 'Daftar Proyek', href: '/projects/list' }, { label: p.code }), title: p.name,
-    description: html`${p.code}${p.customer_name ? ` · ${p.customer_name}` : ''} · Manajer ${p.manager_name} · ${BILLING[p.billing_type]}`,
+    description: html`${p.code}${p.customer_name ? ` · ${p.customer_name}` : ''} · Manajer ${p.manager_name} · ${BILLING[p.billing_type]}${p.open_to_all ? ' · terbuka untuk semua karyawan' : ''}`,
     actions: html`${badge(...STATUS[p.status])}${p.can_manage ? html`<a class="btn" href="/projects/${id}/edit">${icon('edit', 'sm')} Ubah</a>` : ''}<a class="btn primary" href="/projects/timesheets">${icon('clock', 'sm')} Isi timesheet</a>` })}
     <div class="grid g-4" style="margin-bottom:14px">
       ${kpiCard({ label: 'Progres tugas', value: `${pct(st.tasks.done, totalTasks)}%`, hint: `${st.tasks.done} dari ${totalTasks} tugas selesai` })}
@@ -350,14 +351,59 @@ export async function timesheet(el) {
   });
 }
 
+// ------------------------------------------------- quick log (mobile-first)
+export async function quick(el) {
+  el = freshView(el);
+  const q = query(); const date = q.date || today(); const worker = q.worker || 'me';
+  render(el, html`<div class="page narrow">${loadingBlock()}</div>`);
+  let d;
+  try { d = (await api(`/api/projects/timesheet/day${qs({ date, worker })}`)).data; } catch (err) { setQuery({ worker: '' }); render(el, html`<div class="page">${errorState(err.message)}</div>`); return; }
+  const total = d.entries.reduce((a, x) => a + Number(x.hours), 0);
+  const go = (patch) => { setQuery({ date, worker, ...patch }); quick(el); };
+  render(el, html`<div class="page narrow">${pageHeader({ crumbs: crumbs({ label: 'Catat Cepat' }), title: 'Catat Cepat', description: d.worker.self ? 'Catat jam kerja harian Anda per aktivitas. Ajukan di akhir minggu.' : `Mencatat untuk ${d.worker.name} — langsung diajukan ke manajer proyek.` })}
+    <div class="card" style="margin-bottom:14px"><div class="card-body"><div class="form-grid">
+      ${d.crew.length ? html`<div class="field full"><label>Dicatat untuk</label><select class="input" data-worker><option value="me">Saya sendiri (${state.me.user.full_name})</option>${d.crew.map((c) => html`<option value="${c.id}" ${c.id === d.worker.id && !d.worker.self ? raw('selected') : ''}>${c.full_name} · ${c.employee_number}${c.user_id ? '' : ' (tanpa akun)'}</option>`)}</select><span class="help">Mandor/atasan dapat mencatat jam untuk tim di bawahnya (sesuai struktur atasan di HR).</span></div>` : ''}
+      <div class="field full"><label>Tanggal</label><div class="row"><button class="btn icon" data-day="-1" aria-label="Hari sebelumnya">${icon('left', 'sm')}</button><input class="input" type="date" data-date value="${date}" max="${today()}" style="flex:1"><button class="btn icon" data-day="1" aria-label="Hari berikutnya" ${date >= today() ? raw('disabled') : ''}>${icon('chevron', 'sm')}</button></div>
+        ${d.holiday ? html`<span class="help" style="color:var(--red)">Hari libur: ${d.holiday}</span>` : d.leave ? html`<span class="help" style="color:var(--indigo)">Sedang cuti: ${d.leave}</span>` : ''}</div>
+      ${d.projects.length ? html`
+      <div class="field full"><label>Proyek / pekerjaan</label><select class="input" name="project_id">${d.projects.map((p) => html`<option value="${p.id}">${p.code} · ${p.name}</option>`)}</select></div>
+      <div class="field full"><label>Aktivitas / tugas</label><select class="input" name="task_id"></select></div>
+      <div class="field full"><label>Jam</label><div class="row" style="flex-wrap:wrap">${[1, 2, 4, 8].map((h) => html`<button class="btn" data-h="${h}">${h} jam</button>`)}<input class="input num" type="number" name="hours" min="0.25" max="24" step="0.25" placeholder="Jam" style="width:110px"></div></div>
+      <div class="field full"><label>Keterangan</label><input class="input" name="description" maxlength="1000" placeholder="mis. Bongkar muat 2 kontainer"></div>
+      <div class="field full"><button class="btn primary" data-log style="width:100%;justify-content:center;height:44px">${icon('plus', 'sm')} Simpan jam</button></div>`
+      : html`<div class="field full">${emptyState({ icon: 'kanban', title: 'Belum ada proyek untuk dicatat', text: 'Minta manajer menambahkan Anda sebagai anggota proyek, atau membuat proyek internal yang terbuka untuk semua karyawan.' })}</div>`}
+    </div></div></div>
+    <div class="card"><div class="card-head"><div><h3>${fmt.date(date)} · ${fmt.number(total, 2)} jam</h3><p>Minggu ini ${fmt.number(d.week_hours, 2)} jam${d.worker.self && d.week_drafts ? ` · ${d.week_drafts} entri belum diajukan` : ''}</p></div>
+      ${d.worker.self && d.week_drafts ? html`<button class="btn sm primary" data-submit>${icon('send', 'sm')} Ajukan minggu ini</button>` : ''}</div>
+      ${d.entries.length ? html`<ul class="list-plain">${d.entries.map((x) => html`<li><span class="grow"><b>${x.project_code}</b> ${x.task_id ? `${x.project_code}-${x.task_number} ${x.task_title}` : x.project_name}<br><span class="muted small">${x.description || 'Tanpa keterangan'}${x.reject_reason && x.status === 'draft' ? html` · <span style="color:var(--red)">ditolak: ${x.reject_reason}</span>` : ''}</span></span>
+        ${badge(...TS_STATUS[x.status])}<b class="nowrap">${fmt.number(x.hours, 2)} j</b>${x.can_delete ? html`<button class="btn ghost sm icon" data-del="${x.id}" aria-label="Hapus">${icon('trash', 'sm')}</button>` : ''}</li>`)}</ul>`
+      : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada jam tercatat pada tanggal ini.</p>`}</div></div>`);
+  const pSel = $('[name=project_id]', el);
+  const fillTasks = () => { const p = d.projects.find((x) => x.id === pSel.value); render($('[name=task_id]', el), html`<option value="">${p.open_to_all ? 'Umum' : 'Tanpa tugas (umum)'}</option>${p.tasks.filter((t) => t.stage !== 'done').map((t) => html`<option value="${t.id}">${t.title}</option>`)}`); };
+  if (pSel) { const last = localStorage.getItem('orva.quick.project'); if (last && d.projects.some((p) => p.id === last)) pSel.value = last; fillTasks(); pSel.addEventListener('change', fillTasks); }
+  $('[data-worker]', el)?.addEventListener('change', (e) => go({ worker: e.target.value }));
+  $('[data-date]', el).addEventListener('change', (e) => e.target.value && go({ date: e.target.value }));
+  el.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => go({ date: addDays(date, Number(b.dataset.day)) })));
+  el.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { $('[name=hours]', el).value = b.dataset.h; }));
+  $('[data-log]', el)?.addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const v = (n) => $(`[name=${n}]`, el).value;
+    if (!Number(v('hours'))) { toast('Isi jumlah jam.', 'error'); return; }
+    try { await api('/api/projects/timesheet/log', { method: 'POST', body: { worker, work_date: date, project_id: v('project_id'), task_id: v('task_id') || null, hours: Number(v('hours')), description: v('description') } });
+      localStorage.setItem('orva.quick.project', v('project_id')); toast(`${v('hours')} jam dicatat`); quick(el); } catch (err) { toastError(err); }
+  }));
+  $('[data-submit]', el)?.addEventListener('click', (e) => busy(e.currentTarget, async () => { try { const r = await api('/api/projects/timesheet/week/submit', { method: 'POST', body: { week_start: d.week_start } }); toast(`${fmt.number(r.data.hours, 2)} jam diajukan`); quick(el); } catch (err) { toastError(err); } }));
+  el.addEventListener('click', async (e) => { const b = e.target.closest('[data-del]'); if (!b) return; try { await api(`/api/projects/timesheet/entries/${b.dataset.del}`, { method: 'DELETE' }); quick(el); } catch (err) { toastError(err); } });
+}
+
 // ---------------------------------------------------------------- approvals
 export async function approvals(el) {
+  el = freshView(el);
   const status = query().status || 'submitted';
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Persetujuan Timesheet' }), title: 'Persetujuan Timesheet', description: 'Manajer menyetujui jam proyeknya; PMO menyetujui semua. Entri milik sendiri disetujui orang lain.',
     actions: html`<div class="btn-group"><a class="btn sm ${status === 'submitted' ? 'on' : ''}" href="/projects/timesheets/approvals">Menunggu</a><a class="btn sm ${status === 'approved' ? 'on' : ''}" href="/projects/timesheets/approvals?status=approved">Disetujui (45 hari)</a></div>` })}<div data-body>${loadingBlock()}</div></div>`);
   const groups = (await api(`/api/projects/timesheet/approvals?status=${status}`)).data;
   if (!groups.length) { render($('[data-body]', el), html`<div class="card">${emptyState({ icon: 'shield', title: status === 'submitted' ? 'Tidak ada timesheet yang menunggu' : 'Belum ada timesheet disetujui' })}</div>`); return; }
-  render($('[data-body]', el), html`<div class="stack">${groups.map((g, gi) => html`<div class="card" data-g="${gi}"><div class="card-head"><div class="row">${avatar(g.user_name, 34)}<div><h3>${g.user_name}</h3><p>Minggu ${fmt.date(g.week_start)} · ${hours(g.hours)} · ${hours(g.billable_hours)} ditagihkan</p></div></div>
+  render($('[data-body]', el), html`<div class="stack">${groups.map((g, gi) => html`<div class="card" data-g="${gi}"><div class="card-head"><div class="row">${avatar(g.user_name, 34)}<div><h3>${g.user_name}${g.user_id ? '' : html` <span class="badge">tanpa akun</span>`}</h3><p>Minggu ${fmt.date(g.week_start)} · ${hours(g.hours)} · ${hours(g.billable_hours)} ditagihkan</p></div></div>
       <div class="row">${status === 'submitted' ? html`<button class="btn sm" data-reject="${gi}">Tolak terpilih</button><button class="btn sm primary" data-approve="${gi}">${icon('check', 'sm')} Setujui terpilih</button>` : html`<button class="btn sm ghost" data-reopen="${gi}">Buka kembali terpilih</button>`}</div></div>
     <div class="table-wrap"><table class="data"><thead><tr><th style="width:34px"><input type="checkbox" data-all="${gi}" checked></th><th>Tanggal</th><th>Proyek / tugas</th><th>Keterangan</th><th>Tagih</th><th class="num">Jam</th></tr></thead><tbody>
       ${g.entries.map((x) => html`<tr><td><input type="checkbox" data-id="${x.id}" ${x.invoice_id ? raw('disabled') : raw('checked')}></td><td class="nowrap">${fmt.date(x.work_date)}</td><td><b>${x.project_code}</b> ${x.project_name}<div class="secondary-text">${x.task_id ? `${x.project_code}-${x.task_number} ${x.task_title}` : 'Umum'}</div></td><td>${x.description || html`<span class="subtle">—</span>`}</td><td>${x.billable ? badge('Ya', 'blue') : badge('Tidak')}</td><td class="num">${fmt.number(x.hours, 2)}</td></tr>`)}</tbody></table></div></div>`)}</div>`);
@@ -394,6 +440,7 @@ function entriesTable(root, fixed = {}, showMoney = isPmo()) {
 }
 
 export async function analysis(el) {
+  el = freshView(el);
   const q = query(); const from = q.date_from || `${today().slice(0, 7)}-01`; const to = q.date_to || today(); const group = q.group || 'project';
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Analisis Jam' }), title: 'Analisis Jam', description: isPmo() ? 'Seluruh timesheet organisasi.' : 'Jam Anda dan proyek yang Anda kelola.',
     actions: can(M, 'export') ? html`<a class="btn" href="/api/projects/export/timesheets${qs({ date_from: from, date_to: to })}" download>${icon('download', 'sm')} Export CSV</a>` : '' })}
@@ -462,6 +509,7 @@ export function routes(route, guard) {
   route('/projects/new', guard(M, newProject, 'create'));
   route('/projects/my-tasks', guard(M, myTasks));
   route('/projects/timesheets', guard(M, timesheet));
+  route('/projects/timesheets/quick', guard(M, quick));
   route('/projects/timesheets/approvals', guard(M, approvals));
   route('/projects/timesheets/analysis', guard(M, analysis));
   route('/projects/config/rates', guard(M, rates));

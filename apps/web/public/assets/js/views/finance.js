@@ -1,6 +1,6 @@
 // Finance views: overview, chart of accounts, journal entries, reports,
 // bank reconciliation and period closing.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, confirmDialog, busy, navigate, query, setQuery, $, $$, today } from '../core.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, timeline, emptyState, errorState, loadingBlock } from '../components.js';
 import { registerNav, can, state } from '../shell.js';
 
@@ -13,7 +13,7 @@ const SUBTYPE = {
   payable: 'Hutang usaha', tax_out: 'Pajak keluaran', current_liability: 'Kewajiban lancar', long_term_liability: 'Kewajiban jangka panjang', equity: 'Ekuitas',
   retained_earnings: 'Laba ditahan', revenue: 'Pendapatan usaha', other_income: 'Pendapatan lain', cogs: 'Harga pokok', expense: 'Beban operasional', other_expense: 'Beban lain', other: 'Lainnya',
 };
-const SOURCE = { invoice: 'Invoice', credit_note: 'Credit note', customer_payment: 'Penerimaan customer', bill: 'Tagihan supplier', debit_note: 'Debit note', supplier_payment: 'Pembayaran supplier', receipt: 'Penerimaan barang', delivery: 'Pengiriman barang', adjustment: 'Stock opname', expense_claim: 'Klaim biaya karyawan', expense_payment: 'Pembayaran klaim' };
+const SOURCE = { invoice: 'Invoice', credit_note: 'Credit note', customer_payment: 'Penerimaan customer', bill: 'Tagihan supplier', debit_note: 'Debit note', supplier_payment: 'Pembayaran supplier', receipt: 'Penerimaan barang', delivery: 'Pengiriman barang', adjustment: 'Stock opname', expense_claim: 'Klaim biaya karyawan', expense_payment: 'Pembayaran klaim', payroll: 'Payroll', payroll_payment: 'Pembayaran gaji' };
 const STATUS = { draft: ['Draft', ''], posted: ['Posted', 'green'], cancelled: ['Dibatalkan', ''] };
 const entryBadge = (e) => (e.reversed_by ? badge('Dibalik', 'amber') : e.reversal_of ? badge('Pembalikan', 'violet') : badge(...STATUS[e.status]));
 const rowLinks = (el) => el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a,button,input')) navigate(tr.dataset.href); });
@@ -88,6 +88,7 @@ const ACCOUNT_FIELDS = [
   { name: 'description', label: 'Deskripsi', type: 'textarea', rows: 2 },
 ];
 export async function accounts(el) {
+  el = freshView(el);
   render(el, html`<div class="page">${loadingBlock()}</div>`);
   const r = await api('/api/finance/accounts?all=1'); const c = r.currency;
   const admin = state.me.membership.is_admin;

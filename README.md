@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.1.0.0`, Projects `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.2.0.0`, Projects `0.1.0.0`).
 
 ## Layout
 
@@ -102,7 +102,10 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Budgeting, cost centers, fixed asset depreciation, tax reports (e-Faktur), multi-currency revaluation | Planned |
 | HR (employee directory with protected personal data, departments, positions, org chart, self-service check-in/out, leave types/allocations/requests with manager approval, leave calendar, public holidays, attendance corrections, expense claims journaled to Finance, offboarding) | Existing |
 | Projects (projects with members and budgets, kanban tasks with comments, milestones, weekly timesheets with submit/approve and no self-approval, leave and holidays from HR in the grid, personnel cost/billing rates, time & material and milestone billing as Sales draft invoices, hours analysis, CSV export) | Existing |
-| Payroll, performance reviews, recruitment | Planned |
+| Payroll (salary profiles and components, monthly runs with prorating, attendance allowances, unpaid leave, overtime per Kepmenaker 102/2004, BPJS Kesehatan/JHT/JKK/JKM/JP with configurable rates and caps, PPh 21 TER monthly and annual Pasal 17 in December/at exit, one-off adjustments, payslips for employees, bank transfer list, Finance journals on confirm/pay/cancel) | Existing |
+| Company profile & branding (org admins: name, legal identity, contacts, bank accounts, document footer, signatory, logo on topbar and printed documents) | Existing |
+| Operator time (internal projects open to all employees, mobile quick log, supervisors log time for crew incl. employees without login) | Existing |
+| Payroll: gross-up method, prior-employer income, BPJS/e-Bupot exports; performance reviews, recruitment | Planned |
 | Project expenses and purchases, resource planning, Gantt view | Planned |
 | Other modules (Assets, Service, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

@@ -10,6 +10,8 @@ import * as procurement from './views/procurement.js';
 import * as finance from './views/finance.js';
 import * as hr from './views/hr.js';
 import * as projects from './views/projects.js';
+import * as settings from './views/settings.js';
+import * as payroll from './views/payroll.js';
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
 function guard(moduleKey, view, action = 'read') {
@@ -32,6 +34,7 @@ const consoleView = (view) => { const fn = (el, p) => view(el, p); fn.moduleKey 
 route('/', consoleView(home.dashboard));
 route('/apps', consoleView(home.apps));
 route('/notifications', consoleView(home.notifications));
+route('/settings/company', consoleView(settings.company));
 crm.routes(route, guard);
 sales.routes(route, guard);
 inventory.routes(route, guard);
@@ -39,6 +42,7 @@ procurement.routes(route, guard);
 finance.routes(route, guard);
 hr.routes(route, guard);
 projects.routes(route, guard);
+payroll.routes(route, guard);
 
 let renderSeq = 0;
 async function renderRoute() {

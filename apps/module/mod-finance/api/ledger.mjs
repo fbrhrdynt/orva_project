@@ -16,6 +16,7 @@ const DEFAULT_ACCOUNTS = [
   ['1-1400', 'Persediaan Barang Dagang', 'asset', 'inventory', 'inventory', false],
   ['1-1500', 'PPN Masukan', 'asset', 'tax_in', 'tax_in', false],
   ['1-1600', 'Uang Muka & Biaya Dibayar Dimuka', 'asset', 'current_asset', null, false],
+  ['1-1700', 'Piutang Karyawan', 'asset', 'current_asset', 'employee_receivable', false],
   ['1-2100', 'Aset Tetap', 'asset', 'fixed_asset', null, false],
   ['1-2200', 'Akumulasi Penyusutan', 'asset', 'fixed_asset', null, false],
   ['2-1100', 'Hutang Usaha', 'liability', 'payable', 'payable', false],
@@ -23,6 +24,9 @@ const DEFAULT_ACCOUNTS = [
   ['2-1300', 'PPN Keluaran', 'liability', 'tax_out', 'tax_out', false],
   ['2-1400', 'Hutang Lain-lain', 'liability', 'current_liability', null, false],
   ['2-1500', 'Hutang Klaim Karyawan', 'liability', 'current_liability', 'employee_payable', false],
+  ['2-1600', 'Hutang Gaji', 'liability', 'current_liability', 'salary_payable', false],
+  ['2-1700', 'Hutang PPh 21', 'liability', 'current_liability', 'pph21_payable', false],
+  ['2-1800', 'Hutang BPJS', 'liability', 'current_liability', 'bpjs_payable', false],
   ['3-1000', 'Modal Disetor', 'equity', 'equity', null, false],
   ['3-2000', 'Laba Ditahan', 'equity', 'retained_earnings', 'retained_earnings', false],
   ['3-9000', 'Ekuitas Saldo Awal', 'equity', 'equity', 'opening', false],
@@ -30,7 +34,8 @@ const DEFAULT_ACCOUNTS = [
   ['4-2000', 'Retur & Potongan Penjualan', 'income', 'revenue', 'sales_return', false],
   ['5-1000', 'Harga Pokok Penjualan', 'expense', 'cogs', 'cogs', false],
   ['5-2000', 'Selisih Persediaan', 'expense', 'cogs', 'stock_adjustment', false],
-  ['6-1000', 'Beban Gaji & Tunjangan', 'expense', 'expense', null, false],
+  ['6-1000', 'Beban Gaji & Tunjangan', 'expense', 'expense', 'salary_expense', false],
+  ['6-1100', 'Beban BPJS Perusahaan', 'expense', 'expense', 'payroll_employer', false],
   ['6-2000', 'Beban Sewa', 'expense', 'expense', null, false],
   ['6-3000', 'Beban Listrik, Air & Telepon', 'expense', 'expense', null, false],
   ['6-4000', 'Beban Jasa & Pembelian Non-Stok', 'expense', 'expense', 'purchase_expense', false],
@@ -288,6 +293,43 @@ Object.assign(handlers, {
       journal: cashJournalFor(p.method), date: p.paid_date, reference: p.number, description: `Penggantian klaim ${p.number} · ${p.employee_name}`,
       sourceModule: 'hr', sourceType: 'expense_payment', sourceId: p.claim_id, sourceKey: `hr.expense.paid:${p.claim_id}`, link: p.link,
       lines: [{ account: 'employee_payable', side: 'debit', amount: p.total, partner_name: p.employee_name }, { account: cashAccountFor(p.method), side: 'credit', amount: p.total }],
+    });
+  },
+});
+
+Object.assign(handlers, {
+  /**
+   * Confirmed payroll: Dr salaries (earnings) + employer BPJS /
+   * Cr salaries payable (net), PPh 21 payable, BPJS payable (employee + employer)
+   * and employee receivables (loan / advance deductions).
+   */
+  async 'hr.payroll.confirmed'(db, s, e) {
+    const p = e.payload;
+    const lines = [
+      { account: 'salary_expense', side: 'debit', amount: p.total_earnings, description: `Gaji & tunjangan ${p.period}` },
+      { account: 'payroll_employer', side: 'debit', amount: p.bpjs_employer, description: `BPJS perusahaan ${p.period}` },
+      { account: 'salary_payable', side: 'credit', amount: p.total_net, description: `Gaji bersih ${p.period}` },
+      { account: 'pph21_payable', side: 'credit', amount: p.total_pph21, description: `PPh 21 ${p.period}` },
+      { account: 'bpjs_payable', side: 'credit', amount: round2(p.bpjs_employee + p.bpjs_employer), description: `BPJS ${p.period}` },
+      { account: 'employee_receivable', side: 'credit', amount: p.other_deductions, description: `Potongan karyawan ${p.period}` },
+    ].filter((l) => Math.abs(l.amount) >= 0.005)
+      // A negative amount (e.g. PPh 21 over-withholding refunded in December) belongs on the other side.
+      .map((l) => (l.amount < 0 ? { ...l, side: l.side === 'debit' ? 'credit' : 'debit', amount: -l.amount } : l));
+    await autoEntry(db, s, {
+      journal: 'MISC', date: p.date, reference: p.number, description: `Payroll ${p.period} · ${p.employee_count} karyawan`,
+      sourceModule: 'hr', sourceType: 'payroll', sourceId: p.run_id, sourceKey: `hr.payroll:${p.run_id}`, link: p.link, lines,
+    });
+  },
+  async 'hr.payroll.cancelled'(db, s, e) {
+    await reverseBySource(db, s, `hr.payroll:${e.payload.run_id}`, `Payroll ${e.payload.number} dibatalkan`);
+  },
+  /** Salaries paid: Dr salaries payable / Cr bank or cash. */
+  async 'hr.payroll.paid'(db, s, e) {
+    const p = e.payload;
+    await autoEntry(db, s, {
+      journal: cashJournalFor(p.method), date: p.paid_date, reference: p.number, description: `Pembayaran gaji ${p.period}`,
+      sourceModule: 'hr', sourceType: 'payroll_payment', sourceId: p.run_id, sourceKey: `hr.payroll.paid:${p.run_id}`, link: p.link,
+      lines: [{ account: 'salary_payable', side: 'debit', amount: p.total_net }, { account: cashAccountFor(p.method), side: 'credit', amount: p.total_net }],
     });
   },
 });

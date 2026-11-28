@@ -1,5 +1,6 @@
 // Procurement views: overview, requisitions, RFQ comparison, purchase orders,
 // supplier bills and payments, suppliers, reports, settings and print.
+import { letterhead } from './settings.js';
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, esc } from '../core.js';
 import { pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, collect, validate, timeline, barList, columnChart, emptyState, errorState, loadingBlock, attachLookup, lookupFetcher } from '../components.js';
 import { registerNav, can, canUse, state } from '../shell.js';
@@ -554,7 +555,7 @@ export async function printOrder(el, id) {
   const org = state.me.organization; const p = org.profile || {};
   const isPO = !!d.po_number && d.status !== 'cancelled';
   render(el, html`<div class="no-print" style="padding:14px 24px;display:flex;gap:8px;justify-content:center"><button class="btn primary" data-print>${icon('printer', 'sm')} Cetak / Simpan PDF</button><a class="btn" href="/procurement/orders/${id}">Kembali</a></div>
-    <div class="print-doc card" style="margin-bottom:30px"><div class="print-head"><div><div style="font-weight:800;font-size:20px">${org.name}</div><div class="muted small" style="white-space:pre-wrap">${[p.address, p.phone, p.email, p.tax_id ? 'NPWP ' + p.tax_id : ''].filter(Boolean).join('\n')}</div></div>
+    <div class="print-doc card" style="margin-bottom:30px"><div class="print-head">${letterhead()}
       <div style="text-align:right"><h1>${isPO ? 'PURCHASE ORDER' : 'PERMINTAAN PENAWARAN'}</h1><div style="font-weight:700;font-size:15px">${docNo(d)}${d.revision ? ` · Rev ${d.revision}` : ''}</div></div></div>
       <div style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap"><div><div class="section-title">Kepada</div><b>${d.supplier_name}</b><div class="muted" style="white-space:pre-wrap">${d.supplier_address || ''}</div><div class="muted">${d.supplier_email || ''}</div></div>
         <dl class="kv" style="grid-template-columns:140px auto"><dt>Tanggal</dt><dd>${fmt.date(d.order_date)}</dd><dt>Barang diharapkan</dt><dd>${fmt.date(d.expected_date)}</dd><dt>Termin</dt><dd>${d.payment_term_days} hari</dd>${d.supplier_reference ? html`<dt>Ref. penawaran</dt><dd>${d.supplier_reference}</dd>` : ''}</dl></div>

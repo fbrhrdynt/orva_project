@@ -168,3 +168,37 @@ test('projects: console summary and search', async () => {
   const r = await pm.get('/api/console/search?q=Implementasi');
   if (r.status === 200) assert.ok(JSON.stringify(r.data).includes('Implementasi ERP'));
 });
+
+test('projects: open internal projects, quick log and crew entry', async () => {
+  assert.equal((await admin.post('/api/projects/projects', { name: 'Gudang', billing_type: 'time_material', customer_id: ctx.customer, open_to_all: true })).status, 422, 'only internal projects can be open to all');
+  const ops = (await admin.post('/api/projects/projects', { code: 'OPS', name: 'Operasional Gudang', open_to_all: true })).data.data.id;
+  const loading = (await admin.post('/api/projects/tasks', { project_id: ops, title: 'Bongkar muat' })).data.data.id;
+  const today = new Date().toISOString().slice(0, 10);
+  // devB is not a member but may log on an open project.
+  const q = await dev.post('/api/projects/timesheet/log', { work_date: today, project_id: ops, task_id: loading, hours: 3, description: 'Kontainer 1' });
+  assert.equal(q.status, 201, JSON.stringify(q.data));
+  await dev.post('/api/projects/timesheet/log', { work_date: today, project_id: ops, task_id: loading, hours: 2, description: 'Kontainer 2' });
+  let day = (await dev.get(`/api/projects/timesheet/day?date=${today}`)).data.data;
+  assert.equal(day.entries.length, 1, 'same activity and day accumulates');
+  assert.equal(Number(day.entries[0].hours), 5);
+  assert.equal(day.entries[0].status, 'draft');
+  assert.equal((await dev.post('/api/projects/timesheet/log', { work_date: '2099-01-01', project_id: ops, hours: 1 })).status, 422, 'no future dates');
+
+  // Crew: an HR employee without an ORVA login reports to memberB (the supervisor).
+  const sup = (await admin.post('/api/hr/employees', { employee_number: 'S-01', full_name: 'Mandor Gudang', user_id: fx.users.memberB.id, hire_date: '2024-01-01' })).data.data.id;
+  const op = (await admin.post('/api/hr/employees', { employee_number: 'O-01', full_name: 'Operator Forklift', manager_id: sup, hire_date: '2024-01-01' })).data.data.id;
+  const crew = (await pm.get('/api/projects/timesheet/crew')).data.data;
+  assert.ok(crew.some((c) => c.id === op));
+  assert.equal((await dev.post('/api/projects/timesheet/log', { worker: op, work_date: today, project_id: ops, hours: 8 })).status, 403, 'only supervisors log for crew');
+  const c = await pm.post('/api/projects/timesheet/log', { worker: op, work_date: today, project_id: ops, task_id: loading, hours: 8, description: 'Shift pagi' });
+  assert.equal(c.status, 201, JSON.stringify(c.data));
+  day = (await pm.get(`/api/projects/timesheet/day?date=${today}&worker=${op}`)).data.data;
+  assert.equal(day.entries[0].status, 'submitted', 'crew entries go straight to approval');
+  assert.equal(day.entries[0].user_name, 'Operator Forklift');
+  const groups = (await admin.get('/api/projects/timesheet/approvals')).data.data;
+  const g = groups.find((x) => x.employee_id === op);
+  assert.ok(g && g.user_id === null, 'crew without login appears in approvals');
+  assert.equal((await admin.post('/api/projects/timesheet/actions/approve', { ids: g.entries.map((e) => e.id) })).status, 200);
+  const an = (await admin.get(`/api/projects/timesheet/analysis?group=user&project_id=${ops}`)).data.data;
+  assert.ok(an.some((r) => r.label === 'Operator Forklift' && r.hours === 8));
+});

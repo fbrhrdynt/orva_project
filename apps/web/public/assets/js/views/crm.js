@@ -1,6 +1,6 @@
 // CRM views: overview, pipeline board, entity lists, record pages,
 // configuration and reporting.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today } from '../core.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, freshView } from '../core.js';
 import {
   pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, bindLookups, collect, validate, timeline, barList, columnChart,
   emptyState, errorState, loadingBlock, lookupFetcher,
@@ -197,6 +197,7 @@ export async function overview(el) {
 
 // --------------------------------------------------------------- pipeline
 export async function pipeline(el) {
+  el = freshView(el);
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Pipeline' }), title: 'Pipeline', description: 'Seret kartu untuk memindahkan opportunity antar stage.',
     actions: html`<a class="btn" href="/crm/opportunities">${icon('menu', 'sm')} Tampilan list</a>${can(M, 'create') ? html`<button class="btn primary" data-new>${icon('plus', 'sm')} Opportunity</button>` : ''}` })}<div data-board>${loadingBlock()}</div></div>`);
   $('[data-new]', el)?.addEventListener('click', () => recordDrawer('opportunities', null, () => pipeline(el)));

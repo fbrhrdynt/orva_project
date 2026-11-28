@@ -1,5 +1,6 @@
 // Sales views: overview, quotations, orders, invoices, payments, products,
 // configuration, settings, reports and printable documents.
+import { letterhead } from './settings.js';
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, esc } from '../core.js';
 import {
   pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, bindLookups, attachLookup, collect, validate, timeline, barList, columnChart,
@@ -569,7 +570,7 @@ export async function printDoc(el, kind, id) {
   const org = state.me.organization; const p = org.profile || {};
   render(el, html`<div class="no-print" style="padding:14px 24px;display:flex;gap:8px;justify-content:center"><button class="btn primary" data-print>${icon('printer', 'sm')} Cetak / Simpan PDF</button><a class="btn" href="/sales/${url}/${id}">Kembali</a></div>
     <div class="print-doc card" style="margin-bottom:30px">
-      <div class="print-head"><div><div style="font-weight:800;font-size:20px">${org.name}</div><div class="muted small" style="white-space:pre-wrap">${[p.legal_name, p.address, p.phone, p.email, p.tax_id ? 'NPWP ' + p.tax_id : ''].filter(Boolean).join('\n')}</div></div>
+      <div class="print-head">${letterhead()}
         <div style="text-align:right"><h1>${titles[kind]}</h1><div style="font-weight:700;font-size:15px">${d.number || 'DRAFT'}</div></div></div>
       <div style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap"><div><div class="section-title">Kepada</div><b>${d.customer_name}</b>${d.contact_name ? html`<div>Up. ${d.contact_name}</div>` : ''}<div class="muted" style="white-space:pre-wrap">${d.customer_address || ''}</div><div class="muted">${d.customer_email || ''}</div></div>
         <dl class="kv" style="grid-template-columns:130px auto">${kind === 'quotation' ? html`<dt>Tanggal</dt><dd>${fmt.date(d.quotation_date)}</dd><dt>Berlaku s.d.</dt><dd>${fmt.date(d.valid_until)}</dd>` : kind === 'order' ? html`<dt>Tanggal</dt><dd>${fmt.date(d.order_date)}</dd>${d.customer_reference ? html`<dt>PO customer</dt><dd>${d.customer_reference}</dd>` : ''}` : html`<dt>Tanggal</dt><dd>${fmt.date(d.invoice_date)}</dd><dt>Jatuh tempo</dt><dd>${fmt.date(d.due_date)}</dd>${d.order_number ? html`<dt>Sales order</dt><dd>${d.order_number}</dd>` : ''}`}
@@ -580,7 +581,9 @@ export async function printDoc(el, kind, id) {
       ${kind === 'invoice' && d.status === 'posted' && d.move_type === 'invoice' ? html`<dl class="totals" style="padding-top:0"><dt>Dibayar</dt><dd>${money(d.amount_paid, d.currency)}</dd><dt class="grand">Sisa tagihan</dt><dd class="grand">${money(d.amount_residual, d.currency)}</dd></dl>` : ''}
       ${d.notes ? html`<div class="section-title" style="margin-top:20px">Catatan</div><p style="white-space:pre-wrap">${d.notes}</p>` : ''}
       ${d.terms ? html`<div class="section-title" style="margin-top:14px">Syarat & ketentuan</div><p style="white-space:pre-wrap" class="small">${d.terms}</p>` : ''}
-      <div style="display:flex;justify-content:flex-end;margin-top:48px"><div style="text-align:center;min-width:200px"><div class="muted small">Hormat kami,</div><div style="height:64px"></div><div style="border-top:1px solid #999;padding-top:4px">${d.salesperson_name || org.name}</div></div></div>
+      ${kind === 'invoice' && p.bank_accounts ? html`<div class="section-title" style="margin-top:14px">Pembayaran ke</div><p style="white-space:pre-wrap" class="small">${p.bank_accounts}</p>` : ''}
+      <div style="display:flex;justify-content:flex-end;margin-top:48px"><div style="text-align:center;min-width:200px"><div class="muted small">Hormat kami,</div><div style="height:64px"></div><div style="border-top:1px solid #999;padding-top:4px">${kind === 'invoice' && p.signatory_name ? p.signatory_name : d.salesperson_name || p.signatory_name || org.name}</div>${kind === 'invoice' && p.signatory_title ? html`<div class="muted small">${p.signatory_title}</div>` : ''}</div></div>
+      ${p.document_footer ? html`<p class="muted small" style="margin-top:28px;border-top:1px solid #ddd;padding-top:8px;white-space:pre-wrap;text-align:center">${p.document_footer}</p>` : ''}
     </div>`);
   $('[data-print]', el).addEventListener('click', () => window.print());
 }
