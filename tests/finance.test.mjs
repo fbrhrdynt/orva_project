@@ -30,8 +30,8 @@ test('finance: chart of accounts and journals are seeded', async () => {
   for (const code of ['1-1200', '1-1300', '1-1400', '2-1100', '2-1200', '2-1300', '4-1000', '5-1000']) assert.ok(accounts.some((a) => a.code === code), code);
   const journals = (await admin.get('/api/finance/journals')).data.data;
   assert.deepEqual(journals.map((j) => j.code).sort(), ['BANK', 'CASH', 'MISC', 'PURC', 'SALE', 'STK']);
-  assert.equal((await member.post('/api/finance/accounts', { code: '6-5000', name: 'X', account_type: 'expense' })).status, 403, 'only admins edit the chart');
-  assert.equal((await admin.post('/api/finance/accounts', { code: '6-5000', name: 'Beban Transport', account_type: 'expense', subtype: 'expense' })).status, 201);
+  assert.equal((await member.post('/api/finance/accounts', { code: '6-7000', name: 'X', account_type: 'expense' })).status, 403, 'only admins edit the chart');
+  assert.equal((await admin.post('/api/finance/accounts', { code: '6-7000', name: 'Beban Transport', account_type: 'expense', subtype: 'expense' })).status, 201);
 });
 
 test('finance: purchase → receipt → bill → payment are journalised', async () => {
@@ -114,7 +114,7 @@ test('finance: stock count, cancelled payments, manual journals, reversal', asyn
 
   const journals = (await admin.get('/api/finance/journals')).data.data;
   const misc = journals.find((j) => j.code === 'MISC').id;
-  const bank = (await acc('1-1200')).id; const equity = (await acc('3-1000')).id; const transport = (await acc('6-5000')).id;
+  const bank = (await acc('1-1200')).id; const equity = (await acc('3-1000')).id; const transport = (await acc('6-7000')).id;
   const today = new Date().toISOString().slice(0, 10);
   assert.equal((await member.post('/api/finance/entries', { journal_id: misc, entry_date: today, lines: [{ account_id: bank, debit: 100 }, { account_id: equity, credit: 90 }] })).status, 422, 'unbalanced entry is refused');
   const cap = await member.post('/api/finance/entries', { journal_id: misc, entry_date: today, reference: 'Setoran modal', lines: [{ account_id: bank, debit: 50000000 }, { account_id: equity, credit: 50000000 }] });

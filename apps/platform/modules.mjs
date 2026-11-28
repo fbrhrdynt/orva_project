@@ -15,8 +15,9 @@ import * as procurement from '../module/mod-procurement/api/module.mjs';
 import * as finance from '../module/mod-finance/api/module.mjs';
 import * as hr from '../module/mod-hr/api/module.mjs';
 import * as projects from '../module/mod-projects/api/module.mjs';
+import * as assets from '../module/mod-assets/api/module.mjs';
 
-export const implementedModules = [crm, sales, inventory, procurement, finance, hr, projects];
+export const implementedModules = [crm, sales, inventory, procurement, finance, hr, projects, assets];
 
 export function initModules() {
   for (const m of implementedModules) m.init?.();

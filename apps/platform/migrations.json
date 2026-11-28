@@ -24,6 +24,7 @@
     "module/mod-sales/migrations/101_sales_cancel_draft_invoice.sql",
     "platform/migrations/103_organization_branding.sql",
     "module/mod-projects/migrations/101_projects_operator_time.sql",
-    "module/mod-hr/migrations/101_hr_payroll.sql"
+    "module/mod-hr/migrations/101_hr_payroll.sql",
+    "module/mod-assets/migrations/100_assets_foundation.sql"
   ]
 }

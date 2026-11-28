@@ -794,6 +794,14 @@ export const contract = {
        SELECT DISTINCT e.id, e.full_name, e.employee_number, e.user_id FROM hr.employees e JOIN crew c ON c.id = e.id ORDER BY e.full_name`, [orgId, session.user.id]);
     return rows;
   },
+  /** Active employees (work data only) for pickers in other modules, e.g. asset custodians. */
+  async activeEmployees(orgId, q = '', db = pool) {
+    const { rows } = await db.query(
+      `SELECT e.id, e.full_name, e.employee_number, d.name AS department_name FROM hr.employees e LEFT JOIN hr.departments d ON d.id = e.department_id
+        WHERE e.organization_id = $1 AND e.status = 'active' AND ($2 = '' OR e.full_name ILIKE '%' || $2 || '%' OR e.employee_number ILIKE '%' || $2 || '%')
+        ORDER BY lower(e.full_name) LIMIT 50`, [orgId, q]);
+    return rows;
+  },
   /** Approved/pending leave of the employee linked to a user, and holidays, in a date range. */
   async leaveAndHolidays(orgId, userId, from, to, db = pool) {
     const [leave, holidays] = await Promise.all([

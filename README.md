@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.2.0.0`, Projects `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.2.0.0`, Projects `0.1.0.0`, Assets `0.1.0.0`).
 
 ## Layout
 
@@ -28,6 +28,7 @@ apps/
     mod-finance/       Finance: api/ (module, ledger), migrations/
     mod-hr/            HR: api/, migrations/
     mod-projects/      Projects & Timesheet: api/, migrations/
+    mod-assets/        Asset Management: api/, migrations/ (UI at /fixed-assets; /assets is static files)
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
 ```
@@ -107,5 +108,7 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Operator time (internal projects open to all employees, mobile quick log, supervisors log time for crew incl. employees without login) | Existing |
 | Payroll: gross-up method, prior-employer income, BPJS/e-Bupot exports; performance reviews, recruitment | Planned |
 | Project expenses and purchases, resource planning, Gantt view | Planned |
-| Other modules (Assets, Service, …) | Planned |
+| Asset Management (categories with fiscal groups, asset register with custodian from HR, straight-line and declining-balance schedules, opening balances for existing assets, monthly depreciation batches, sale/scrap disposal with gain/loss, preventive plans and work orders, labels, CSV export; journals via Finance) | Existing |
+| Asset revaluation, partial disposal, asset creation from Procurement bills | Planned |
+| Other modules (Service, Manufacturing, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

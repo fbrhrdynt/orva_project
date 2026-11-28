@@ -12,6 +12,7 @@ import * as hr from './views/hr.js';
 import * as projects from './views/projects.js';
 import * as settings from './views/settings.js';
 import * as payroll from './views/payroll.js';
+import * as assets from './views/assets.js';
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
 function guard(moduleKey, view, action = 'read') {
@@ -43,6 +44,7 @@ finance.routes(route, guard);
 hr.routes(route, guard);
 projects.routes(route, guard);
 payroll.routes(route, guard);
+assets.routes(route, guard);
 
 let renderSeq = 0;
 async function renderRoute() {

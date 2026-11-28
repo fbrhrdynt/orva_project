@@ -17,12 +17,12 @@ const DEFAULT_ACCOUNTS = [
   ['1-1500', 'PPN Masukan', 'asset', 'tax_in', 'tax_in', false],
   ['1-1600', 'Uang Muka & Biaya Dibayar Dimuka', 'asset', 'current_asset', null, false],
   ['1-1700', 'Piutang Karyawan', 'asset', 'current_asset', 'employee_receivable', false],
-  ['1-2100', 'Aset Tetap', 'asset', 'fixed_asset', null, false],
-  ['1-2200', 'Akumulasi Penyusutan', 'asset', 'fixed_asset', null, false],
+  ['1-2100', 'Aset Tetap', 'asset', 'fixed_asset', 'fixed_asset', false],
+  ['1-2200', 'Akumulasi Penyusutan', 'asset', 'fixed_asset', 'accumulated_depreciation', false],
   ['2-1100', 'Hutang Usaha', 'liability', 'payable', 'payable', false],
   ['2-1200', 'Barang Diterima Belum Ditagih', 'liability', 'current_liability', 'grni', false],
   ['2-1300', 'PPN Keluaran', 'liability', 'tax_out', 'tax_out', false],
-  ['2-1400', 'Hutang Lain-lain', 'liability', 'current_liability', null, false],
+  ['2-1400', 'Hutang Lain-lain', 'liability', 'current_liability', 'other_payable', false],
   ['2-1500', 'Hutang Klaim Karyawan', 'liability', 'current_liability', 'employee_payable', false],
   ['2-1600', 'Hutang Gaji', 'liability', 'current_liability', 'salary_payable', false],
   ['2-1700', 'Hutang PPh 21', 'liability', 'current_liability', 'pph21_payable', false],
@@ -39,10 +39,12 @@ const DEFAULT_ACCOUNTS = [
   ['6-2000', 'Beban Sewa', 'expense', 'expense', null, false],
   ['6-3000', 'Beban Listrik, Air & Telepon', 'expense', 'expense', null, false],
   ['6-4000', 'Beban Jasa & Pembelian Non-Stok', 'expense', 'expense', 'purchase_expense', false],
+  ['6-5000', 'Beban Penyusutan', 'expense', 'expense', 'depreciation_expense', false],
+  ['6-5100', 'Beban Pemeliharaan & Perbaikan', 'expense', 'expense', 'maintenance_expense', false],
   ['6-8000', 'Beban Perjalanan & Klaim Karyawan', 'expense', 'expense', 'employee_expense', false],
   ['6-9000', 'Beban Operasional Lain', 'expense', 'expense', null, false],
-  ['7-1000', 'Pendapatan Lain-lain', 'income', 'other_income', null, false],
-  ['8-1000', 'Beban Lain-lain & Administrasi Bank', 'expense', 'other_expense', null, false],
+  ['7-1000', 'Pendapatan Lain-lain', 'income', 'other_income', 'other_income', false],
+  ['8-1000', 'Beban Lain-lain & Administrasi Bank', 'expense', 'other_expense', 'other_expense', false],
 ];
 const DEFAULT_JOURNALS = [
   ['SALE', 'Penjualan', 'sales', null], ['PURC', 'Pembelian', 'purchase', null], ['BANK', 'Bank', 'bank', 'bank'],
@@ -330,6 +332,59 @@ Object.assign(handlers, {
       journal: cashJournalFor(p.method), date: p.paid_date, reference: p.number, description: `Pembayaran gaji ${p.period}`,
       sourceModule: 'hr', sourceType: 'payroll_payment', sourceId: p.run_id, sourceKey: `hr.payroll.paid:${p.run_id}`, link: p.link,
       lines: [{ account: 'salary_payable', side: 'debit', amount: p.total_net }, { account: cashAccountFor(p.method), side: 'credit', amount: p.total_net }],
+    });
+  },
+});
+
+// ------------------------------------------------------------- assets
+const ASSET_CREDIT = { bank: 'bank', cash: 'cash', payable: 'other_payable', opening: 'opening' };
+Object.assign(handlers, {
+  /** Asset confirmed: Dr fixed assets (cost) / Cr bank, cash, other payables or opening equity (opening assets also Cr accumulated depreciation to date). */
+  async 'assets.asset.acquired'(db, s, e) {
+    const p = e.payload;
+    if (!ASSET_CREDIT[p.posting]) return;
+    const lines = [{ account: 'fixed_asset', side: 'debit', amount: p.cost, description: `${p.code} ${p.name}` }];
+    if (p.opening_accumulated > 0) lines.push({ account: 'accumulated_depreciation', side: 'credit', amount: p.opening_accumulated, description: `Akumulasi penyusutan s.d. go-live ${p.code}` });
+    lines.push({ account: ASSET_CREDIT[p.posting], side: 'credit', amount: round2(p.cost - (p.opening_accumulated || 0)), partner_name: p.supplier_name || undefined });
+    await autoEntry(db, s, {
+      journal: p.posting === 'bank' ? 'BANK' : p.posting === 'cash' ? 'CASH' : 'MISC', date: p.date, reference: p.code, description: `Perolehan aset ${p.code} · ${p.name}`,
+      sourceModule: 'assets', sourceType: 'asset_acquisition', sourceId: p.asset_id, sourceKey: `assets.acquired:${p.asset_id}`, link: p.link, lines,
+    });
+  },
+  /** Depreciation batch: Dr depreciation expense / Cr accumulated depreciation. */
+  async 'assets.depreciation.posted'(db, s, e) {
+    const p = e.payload;
+    await autoEntry(db, s, {
+      journal: 'MISC', date: p.date, reference: p.number, description: `Penyusutan aset s.d. ${p.up_to} (${p.line_count} baris)`,
+      sourceModule: 'assets', sourceType: 'depreciation', sourceId: p.batch_id, sourceKey: `assets.depreciation:${p.batch_id}`, link: p.link,
+      lines: [{ account: 'depreciation_expense', side: 'debit', amount: p.total }, { account: 'accumulated_depreciation', side: 'credit', amount: p.total }],
+    });
+  },
+  /** Disposal: remove cost and accumulated depreciation, book proceeds and the gain or loss. */
+  async 'assets.asset.disposed'(db, s, e) {
+    const p = e.payload;
+    const book = round2(p.cost - p.accumulated);
+    const result = round2(p.proceeds - book);
+    const lines = [
+      { account: 'accumulated_depreciation', side: 'debit', amount: p.accumulated },
+      { account: 'fixed_asset', side: 'credit', amount: p.cost },
+    ];
+    if (p.proceeds > 0) lines.push({ account: p.method === 'cash' ? 'cash' : 'bank', side: 'debit', amount: p.proceeds });
+    if (result > 0) lines.push({ account: 'other_income', side: 'credit', amount: result, description: `Laba pelepasan ${p.code}` });
+    if (result < 0) lines.push({ account: 'other_expense', side: 'debit', amount: -result, description: `Rugi pelepasan ${p.code}` });
+    await autoEntry(db, s, {
+      journal: p.proceeds > 0 ? (p.method === 'cash' ? 'CASH' : 'BANK') : 'MISC', date: p.date, reference: p.code, description: `${p.type === 'sale' ? 'Penjualan' : 'Penghapusan'} aset ${p.code} · ${p.name}`,
+      sourceModule: 'assets', sourceType: 'asset_disposal', sourceId: p.asset_id, sourceKey: `assets.disposed:${p.asset_id}`, link: p.link, lines,
+    });
+  },
+  /** Maintenance cost: Dr maintenance expense / Cr bank, cash or other payables. */
+  async 'assets.maintenance.done'(db, s, e) {
+    const p = e.payload;
+    if (!(p.cost > 0) || !ASSET_CREDIT[p.method] || p.method === 'opening') return;
+    await autoEntry(db, s, {
+      journal: p.method === 'bank' ? 'BANK' : p.method === 'cash' ? 'CASH' : 'MISC', date: p.date, reference: p.code, description: `Pemeliharaan ${p.code}: ${p.title}`,
+      sourceModule: 'assets', sourceType: 'maintenance', sourceId: p.log_id, sourceKey: `assets.maintenance:${p.log_id}`, link: p.link,
+      lines: [{ account: 'maintenance_expense', side: 'debit', amount: p.cost, description: p.title }, { account: ASSET_CREDIT[p.method], side: 'credit', amount: p.cost, partner_name: p.vendor || undefined }],
     });
   },
 });
