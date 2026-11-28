@@ -22,6 +22,7 @@ const DEFAULT_ACCOUNTS = [
   ['2-1200', 'Barang Diterima Belum Ditagih', 'liability', 'current_liability', 'grni', false],
   ['2-1300', 'PPN Keluaran', 'liability', 'tax_out', 'tax_out', false],
   ['2-1400', 'Hutang Lain-lain', 'liability', 'current_liability', null, false],
+  ['2-1500', 'Hutang Klaim Karyawan', 'liability', 'current_liability', 'employee_payable', false],
   ['3-1000', 'Modal Disetor', 'equity', 'equity', null, false],
   ['3-2000', 'Laba Ditahan', 'equity', 'retained_earnings', 'retained_earnings', false],
   ['3-9000', 'Ekuitas Saldo Awal', 'equity', 'equity', 'opening', false],
@@ -33,6 +34,7 @@ const DEFAULT_ACCOUNTS = [
   ['6-2000', 'Beban Sewa', 'expense', 'expense', null, false],
   ['6-3000', 'Beban Listrik, Air & Telepon', 'expense', 'expense', null, false],
   ['6-4000', 'Beban Jasa & Pembelian Non-Stok', 'expense', 'expense', 'purchase_expense', false],
+  ['6-8000', 'Beban Perjalanan & Klaim Karyawan', 'expense', 'expense', 'employee_expense', false],
   ['6-9000', 'Beban Operasional Lain', 'expense', 'expense', null, false],
   ['7-1000', 'Pendapatan Lain-lain', 'income', 'other_income', null, false],
   ['8-1000', 'Beban Lain-lain & Administrasi Bank', 'expense', 'other_expense', null, false],
@@ -268,6 +270,27 @@ export const handlers = {
     });
   },
 };
+
+Object.assign(handlers, {
+  /** Approved expense claim: Dr employee expenses / Cr payable to the employee. */
+  async 'hr.expense.approved'(db, s, e) {
+    const p = e.payload;
+    await autoEntry(db, s, {
+      journal: 'MISC', date: p.approved_date, reference: p.number, description: `Klaim biaya ${p.number} · ${p.employee_name}`,
+      sourceModule: 'hr', sourceType: 'expense_claim', sourceId: p.claim_id, sourceKey: `hr.expense:${p.claim_id}`, link: p.link,
+      lines: [{ account: 'employee_expense', side: 'debit', amount: p.total, description: p.title }, { account: 'employee_payable', side: 'credit', amount: p.total, partner_name: p.employee_name }],
+    });
+  },
+  /** Reimbursement paid: Dr payable to the employee / Cr bank or cash. */
+  async 'hr.expense.paid'(db, s, e) {
+    const p = e.payload;
+    await autoEntry(db, s, {
+      journal: cashJournalFor(p.method), date: p.paid_date, reference: p.number, description: `Penggantian klaim ${p.number} · ${p.employee_name}`,
+      sourceModule: 'hr', sourceType: 'expense_payment', sourceId: p.claim_id, sourceKey: `hr.expense.paid:${p.claim_id}`, link: p.link,
+      lines: [{ account: 'employee_payable', side: 'debit', amount: p.total, partner_name: p.employee_name }, { account: cashAccountFor(p.method), side: 'credit', amount: p.total }],
+    });
+  },
+});
 
 async function reverseBySource(db, s, sourceKey, reason) {
   const { rows } = await db.query(`SELECT * FROM finance.entries WHERE organization_id = $1 AND source_key = $2 FOR UPDATE`, [s.organization.id, sourceKey]);

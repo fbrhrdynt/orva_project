@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.1.0.0`).
 
 ## Layout
 
@@ -26,6 +26,7 @@ apps/
     mod-inventory/     Inventory: api/ (module, stock), migrations/
     mod-procurement/   Procurement: api/ (module, documents, common), migrations/
     mod-finance/       Finance: api/ (module, ledger), migrations/
+    mod-hr/            HR: api/, migrations/
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
 ```
@@ -52,7 +53,8 @@ tests/                 API integration tests (node:test)
   suggestions through the Inventory `contract`. Finance books automatic
   double-entry journals from these events (invoices, credit notes, customer
   and supplier payments and their cancellation, supplier bills and debit
-  notes, receipts, deliveries, stock counts), idempotently and in the same
+  notes, receipts, deliveries, stock counts, approved and paid employee
+  expense claims from HR), idempotently and in the same
   transaction as the source document; a closed period refuses both.
 - **Auditability.** Important changes write `core.admin_audit_events` and the
   document history (CRM timeline, `sales.document_events`).
@@ -97,5 +99,7 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Pricelists, sales returns, multi-currency documents | Planned |
 | Purchase returns, purchase contracts, budget checks | Planned |
 | Budgeting, cost centers, fixed asset depreciation, tax reports (e-Faktur), multi-currency revaluation | Planned |
-| Other modules (HR, Projects, …) | Planned |
+| HR (employee directory with protected personal data, departments, positions, org chart, self-service check-in/out, leave types/allocations/requests with manager approval, leave calendar, public holidays, attendance corrections, expense claims journaled to Finance, offboarding) | Existing |
+| Payroll, performance reviews, recruitment | Planned |
+| Other modules (Projects, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

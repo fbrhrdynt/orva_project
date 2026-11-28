@@ -13,7 +13,7 @@ const SUBTYPE = {
   payable: 'Hutang usaha', tax_out: 'Pajak keluaran', current_liability: 'Kewajiban lancar', long_term_liability: 'Kewajiban jangka panjang', equity: 'Ekuitas',
   retained_earnings: 'Laba ditahan', revenue: 'Pendapatan usaha', other_income: 'Pendapatan lain', cogs: 'Harga pokok', expense: 'Beban operasional', other_expense: 'Beban lain', other: 'Lainnya',
 };
-const SOURCE = { invoice: 'Invoice', credit_note: 'Credit note', customer_payment: 'Penerimaan customer', bill: 'Tagihan supplier', debit_note: 'Debit note', supplier_payment: 'Pembayaran supplier', receipt: 'Penerimaan barang', delivery: 'Pengiriman barang', adjustment: 'Stock opname' };
+const SOURCE = { invoice: 'Invoice', credit_note: 'Credit note', customer_payment: 'Penerimaan customer', bill: 'Tagihan supplier', debit_note: 'Debit note', supplier_payment: 'Pembayaran supplier', receipt: 'Penerimaan barang', delivery: 'Pengiriman barang', adjustment: 'Stock opname', expense_claim: 'Klaim biaya karyawan', expense_payment: 'Pembayaran klaim' };
 const STATUS = { draft: ['Draft', ''], posted: ['Posted', 'green'], cancelled: ['Dibatalkan', ''] };
 const entryBadge = (e) => (e.reversed_by ? badge('Dibalik', 'amber') : e.reversal_of ? badge('Pembalikan', 'violet') : badge(...STATUS[e.status]));
 const rowLinks = (el) => el.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a,button,input')) navigate(tr.dataset.href); });

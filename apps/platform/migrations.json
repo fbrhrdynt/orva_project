@@ -18,6 +18,7 @@
     "platform/migrations/102_archive_legacy_prisma_tables.sql",
     "module/mod-inventory/migrations/100_inventory_foundation.sql",
     "module/mod-procurement/migrations/100_procurement_foundation.sql",
-    "module/mod-finance/migrations/100_finance_foundation.sql"
+    "module/mod-finance/migrations/100_finance_foundation.sql",
+    "module/mod-hr/migrations/100_hr_foundation.sql"
   ]
 }
