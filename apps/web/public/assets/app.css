@@ -150,7 +150,12 @@ a.kpi:hover { border-color: var(--blue-100); box-shadow: var(--shadow); color: i
 .table-wrap { overflow-x: auto; }
 table.data { width: 100%; border-collapse: separate; border-spacing: 0; }
 table.data th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.data th.num { text-align: right; }
 table.data th.sortable { cursor: pointer; user-select: none; }
+/* weekly timesheet grid */
+.ts-grid td, .ts-grid th { padding-left: 8px; padding-right: 8px; }
+.ts-grid .input.sm { width: 58px; padding: 0 6px; }
+.ts-grid [data-note] { width: 22px; min-width: 22px; padding: 0; }
 table.data th.sortable:hover { color: var(--text); }
 table.data th .arrow { opacity: .35; margin-left: 4px; font-size: 10px; } table.data th.sorted .arrow { opacity: 1; color: var(--blue); }
 table.data td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }

@@ -770,3 +770,17 @@ export async function search(session, q) {
 }
 
 export { isUuid };
+
+// ------------------------------------------------------ contract for modules
+/** Read-only HR facts for other modules (Projects timesheets). */
+export const contract = {
+  /** Approved/pending leave of the employee linked to a user, and holidays, in a date range. */
+  async leaveAndHolidays(orgId, userId, from, to, db = pool) {
+    const [leave, holidays] = await Promise.all([
+      db.query(`SELECT r.date_from, r.date_to, r.status, t.name AS leave_type_name FROM hr.leave_requests r JOIN hr.employees e ON e.id = r.employee_id JOIN hr.leave_types t ON t.id = r.leave_type_id
+                 WHERE r.organization_id = $1 AND e.user_id = $2 AND r.status IN ('approved','submitted') AND r.date_from <= $4 AND r.date_to >= $3 ORDER BY r.date_from`, [orgId, userId, from, to]),
+      db.query(`SELECT holiday_date, name FROM hr.holidays WHERE organization_id = $1 AND holiday_date BETWEEN $2 AND $3 ORDER BY holiday_date`, [orgId, from, to]),
+    ]);
+    return { leave: leave.rows, holidays: holidays.rows };
+  },
+};

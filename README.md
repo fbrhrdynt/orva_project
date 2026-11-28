@@ -4,7 +4,7 @@ ORVA is a modular ERP platform: one workspace, one sign-in, and business
 modules that each organization (tenant) enables separately. Product scope and
 principles: see the ORVA Product Feature Specification.
 
-Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.1.0.0`).
+Version series: `0.x.x.x` (platform `0.2.0.0`, CRM `0.3.0.0`, Sales `0.1.0.0`, Inventory `0.1.0.0`, Procurement `0.1.0.0`, Finance `0.1.0.0`, HR `0.1.0.0`, Projects `0.1.0.0`).
 
 ## Layout
 
@@ -27,6 +27,7 @@ apps/
     mod-procurement/   Procurement: api/ (module, documents, common), migrations/
     mod-finance/       Finance: api/ (module, ledger), migrations/
     mod-hr/            HR: api/, migrations/
+    mod-projects/      Projects & Timesheet: api/, migrations/
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
 ```
@@ -100,6 +101,8 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Purchase returns, purchase contracts, budget checks | Planned |
 | Budgeting, cost centers, fixed asset depreciation, tax reports (e-Faktur), multi-currency revaluation | Planned |
 | HR (employee directory with protected personal data, departments, positions, org chart, self-service check-in/out, leave types/allocations/requests with manager approval, leave calendar, public holidays, attendance corrections, expense claims journaled to Finance, offboarding) | Existing |
+| Projects (projects with members and budgets, kanban tasks with comments, milestones, weekly timesheets with submit/approve and no self-approval, leave and holidays from HR in the grid, personnel cost/billing rates, time & material and milestone billing as Sales draft invoices, hours analysis, CSV export) | Existing |
 | Payroll, performance reviews, recruitment | Planned |
-| Other modules (Projects, …) | Planned |
+| Project expenses and purchases, resource planning, Gantt view | Planned |
+| Other modules (Assets, Service, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

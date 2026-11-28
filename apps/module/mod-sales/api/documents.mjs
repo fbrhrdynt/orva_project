@@ -662,6 +662,7 @@ export async function invoiceAction(req, url, { id, action }) {
         await client.query(`UPDATE sales.invoices SET status = 'cancelled', status_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
           [id, text(b.reason, { label: 'Alasan', max: 500 }) || 'Draft dibatalkan', s.user.id]);
         await logDocEvent(client, s, 'invoice', id, 'cancelled', 'Invoice draft dibatalkan');
+        await publish(client, s, 'sales.invoice.cancelled', { invoice_id: id, link: `/sales/invoices/${id}` });
         return { data: { id } };
       }
       case 'credit_note': {
