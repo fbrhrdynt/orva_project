@@ -14,7 +14,8 @@ export function kpiCard({ label, value, hint, link, tone = '', icon: ic }) {
 }
 
 export function formatKpi(k, currency) {
-  if (k.format === 'currency') return fmt.compact(k.value, currency);
+  if (k.format === 'currency' || k.format === 'money') return fmt.compact(k.value, currency);
+  if (k.format === 'percent') return `${fmt.number(k.value, Number(k.value) % 1 ? 1 : 0)}%`;
   return fmt.number(k.value);
 }
 

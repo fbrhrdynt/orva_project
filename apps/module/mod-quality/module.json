@@ -1,0 +1,25 @@
+{
+  "key": "quality",
+  "name": "Quality Management",
+  "description": "Titik kontrol, pemeriksaan mutu penerimaan & produksi, peringatan mutu (NCR)",
+  "route": "/quality",
+  "category": "operations",
+  "icon": "shield",
+  "color": "green",
+  "order": 47,
+  "requires": ["sales", "inventory"],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Titik kontrol per produk (atau semua produk): lulus/gagal, pengukuran dengan batas min/maks, atau checklist.",
+        "Pemeriksaan mutu otomatis dari penerimaan barang (Inventory) dan hasil produksi (Manufacturing), serta pemeriksaan manual.",
+        "Pemeriksaan gagal membuat peringatan mutu (NCR) dengan akar masalah, tindakan korektif & pencegahan.",
+        "Laporan tingkat kelulusan per produk dan per sumber."
+      ]
+    }
+  ]
+}

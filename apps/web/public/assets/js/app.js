@@ -15,6 +15,7 @@ import * as payroll from './views/payroll.js';
 import * as assets from './views/assets.js';
 import * as service from './views/service.js';
 import * as manufacturing from './views/manufacturing.js';
+import * as quality from './views/quality.js';
 // @modules:imports (scripts/new-module.mjs adds module views above this line)
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
@@ -64,6 +65,7 @@ payroll.routes(route, guard);
 assets.routes(route, guard);
 service.routes(route, guard);
 manufacturing.routes(route, guard);
+quality.routes(route, guard);
 // @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
 let renderSeq = 0;

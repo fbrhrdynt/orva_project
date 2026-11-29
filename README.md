@@ -30,6 +30,7 @@ apps/
     mod-projects/      Projects & Timesheet: api/, migrations/
     mod-service/       Service / Helpdesk: api/, migrations/
     mod-manufacturing/ Manufacturing: api/, migrations/
+    mod-quality/       Quality Management: api/, migrations/
     mod-assets/        Asset Management: api/, migrations/ (UI at /fixed-assets; /assets is static files)
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
@@ -119,5 +120,7 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Service: WhatsApp, customer portal, business-hours SLA | Planned |
 | Manufacturing (work centers with cost/hour, BOMs with components, allowance and routing, BOM cost, manufacturing orders with requirements & shortages, work orders with operator timers and shop-floor queue, production through Inventory production operations valued at consumed material cost, labor cost per MO, make-to-order MOs from confirmed sales orders, material requirements) | Existing |
 | Manufacturing: overhead absorption into inventory value, quality checks, subcontracting, capacity scheduling | Planned |
-| Other modules (Quality, Fleet, Marketing, Subscriptions, Documents, Analytics) | Planned |
+| Quality Management (control points per product or all products: pass/fail, measurement with limits, checklist; checks created from goods receipts and production or by hand; failed checks raise NCRs with root cause, corrective and preventive action; pass rates per product and supplier) | Existing |
+| Quality: quarantine stock, supplier ratings in Procurement, SPC charts | Planned |
+| Other modules (Analytics, Fleet, Marketing, Subscriptions, Documents) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |
