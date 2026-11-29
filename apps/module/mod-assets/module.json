@@ -1,0 +1,24 @@
+{
+  "key": "assets",
+  "name": "Asset Management",
+  "description": "Aset tetap, penyusutan otomatis, pelepasan aset & perawatan",
+  "route": "/fixed-assets",
+  "category": "operations",
+  "icon": "wrench",
+  "color": "slate",
+  "order": 80,
+  "requires": [
+    "hr"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Register aset, penyusutan garis lurus & saldo menurun, saldo awal, posting bulanan, pelepasan aset, perawatan preventif & work order, label aset."
+      ]
+    }
+  ]
+}

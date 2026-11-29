@@ -25,7 +25,7 @@ const CONSOLE_NAV = () => [
   { label: 'Modul aktif', items: state.me.modules.filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
   { label: 'Pengaturan', items: [
     { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
-    ...(state.me.can_manage_settings ? [{ label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] : []),
+    ...(state.me.can_manage_settings ? [{ label: 'Registry Modul', href: '/settings/modules', icon: 'layers', match: /^\/settings\/modules/ }, { label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] : []),
   ] },
 ];
 
@@ -129,8 +129,9 @@ export function launcherContent({ inline = false } = {}) {
   }
   const tile = (m) => {
     const fav = me.favorites.includes(m.module_key);
-    const planned = m.status !== 'available';
-    const inner = html`${moduleIcon(m)}<div><b>${m.name}</b><br><small>${m.description}</small></div>
+    const planned = !['available', 'beta', 'maintenance'].includes(m.status);
+    const flag = m.status === 'beta' ? html` ${badge('Beta', 'blue')}` : m.status === 'maintenance' ? html` ${badge('Pemeliharaan', 'amber')}` : '';
+    const inner = html`${moduleIcon(m)}<div><b>${m.name}</b>${flag}<br><small>${m.description}</small></div>
       ${planned ? html`<span class="tag">${badge('Planned')}</span>` : !m.accessible ? html`<span class="tag">${badge('Tidak aktif', 'amber')}</span>`
       : html`<button class="fav ${fav ? 'on' : ''}" data-fav="${m.module_key}" title="${fav ? 'Lepas dari favorit' : 'Sematkan ke favorit'}" aria-label="Favorit ${m.name}">${icon('star', 'sm')}</button>`}`;
     return m.accessible ? html`<a class="app-tile" href="${m.route}" data-app="${m.module_key}" data-name="${(m.name + ' ' + m.description).toLowerCase()}">${inner}</a>`

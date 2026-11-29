@@ -1,0 +1,38 @@
+{
+  "key": "projects",
+  "name": "Projects",
+  "description": "Proyek, tugas, milestone, timesheet & penagihan jam kerja",
+  "route": "/projects",
+  "category": "projects",
+  "icon": "kanban",
+  "color": "violet",
+  "order": 70,
+  "requires": [
+    "hr"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.2.1.0",
+  "changelog": [
+    {
+      "version": "0.2.1.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Kontrak logTime: jam penanganan tiket Service masuk ke timesheet."
+      ]
+    },
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Proyek internal terbuka untuk semua karyawan, Catat Cepat (mobile), input jam oleh mandor untuk kru."
+      ]
+    },
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Proyek, kanban tugas, milestone, timesheet mingguan dengan persetujuan, tarif personel, penagihan via Sales."
+      ]
+    }
+  ]
+}

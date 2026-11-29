@@ -1,0 +1,32 @@
+{
+  "key": "procurement",
+  "name": "Procurement",
+  "description": "Permintaan pembelian, RFQ, purchase order, penerimaan & tagihan supplier",
+  "route": "/procurement",
+  "category": "supply_chain",
+  "icon": "truck",
+  "color": "amber",
+  "order": 40,
+  "requires": [
+    "sales",
+    "inventory"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.1.0",
+  "changelog": [
+    {
+      "version": "0.1.1.0",
+      "date": "2026-11-28",
+      "notes": [
+        "PO & RFQ cetak memakai logo & profil perusahaan."
+      ]
+    },
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-27",
+      "notes": [
+        "Supplier, purchase requisition, RFQ & perbandingan penawaran, PO dengan approval, penerimaan via Inventory, tagihan, debit note, pembayaran, AP aging."
+      ]
+    }
+  ]
+}

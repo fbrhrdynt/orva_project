@@ -13,6 +13,8 @@ import * as projects from './views/projects.js';
 import * as settings from './views/settings.js';
 import * as payroll from './views/payroll.js';
 import * as assets from './views/assets.js';
+import * as service from './views/service.js';
+// @modules:imports (scripts/new-module.mjs adds module views above this line)
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
 function guard(moduleKey, view, action = 'read') {
@@ -25,6 +27,18 @@ function guard(moduleKey, view, action = 'read') {
         <a class="btn primary" href="/">Kembali ke dashboard</a></div></div>`);
       return;
     }
+    if (m.status === 'maintenance') {
+      const note = html`<div class="callout amber" style="margin:16px 28px 0">${icon('wrench', 'sm')} <b>Modul dalam pemeliharaan.</b> ${m.status_message || ''}${state.me.user.is_platform_owner ? ' — Anda tetap dapat membukanya sebagai pemilik platform.' : ''}</div>`;
+      if (!state.me.user.is_platform_owner) {
+        render(el, html`<div class="page"><div class="denied"><div class="state-icon">${icon('wrench', 'lg')}</div><h2 style="margin-bottom:6px">${m.name} sedang dalam pemeliharaan</h2>
+          <p class="muted">${m.status_message || 'Modul ini sementara tidak dapat digunakan. Data Anda aman; silakan coba beberapa saat lagi.'}</p><a class="btn primary" href="/">Kembali ke dashboard</a></div></div>`);
+        return;
+      }
+      const top = document.createElement('div'); render(top, note);
+      const body = document.createElement('div');
+      el.replaceChildren(top, body);
+      return view(body, params);
+    }
     return view(el, params);
   };
   fn.moduleKey = moduleKey;
@@ -36,6 +50,7 @@ route('/', consoleView(home.dashboard));
 route('/apps', consoleView(home.apps));
 route('/notifications', consoleView(home.notifications));
 route('/settings/company', consoleView(settings.company));
+route('/settings/modules', consoleView(settings.modules));
 crm.routes(route, guard);
 sales.routes(route, guard);
 inventory.routes(route, guard);
@@ -45,6 +60,8 @@ hr.routes(route, guard);
 projects.routes(route, guard);
 payroll.routes(route, guard);
 assets.routes(route, guard);
+service.routes(route, guard);
+// @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
 let renderSeq = 0;
 async function renderRoute() {

@@ -735,6 +735,16 @@ export function init() {
   timelineFor('sales.quotation.created', 'quotation_created');
   timelineFor('sales.quotation.sent', 'quotation_sent');
   timelineFor('sales.invoice.posted', 'invoice_posted');
+  // Service tickets appear on the customer's timeline.
+  for (const [ev, verb] of [['service.ticket.created', 'created'], ['service.ticket.resolved', 'resolved']]) {
+    subscribe(ev, async (client, session, event) => {
+      const p = event.payload;
+      if (!p.customer_id) return;
+      const exists = await client.query(`SELECT 1 FROM crm.records WHERE id = $1 AND organization_id = $2 AND record_type = 'customers'`, [p.customer_id, session.organization.id]);
+      if (!exists.rowCount) return;
+      await logEvent(client, { organizationId: session.organization.id, recordId: p.customer_id, recordType: 'customers', eventType: `service_ticket_${verb}`, summary: `Tiket ${p.number} ${p.status_label}: ${p.subject}`.slice(0, 480), payload: { link: p.link }, actorId: session.user.id });
+    });
+  }
 
   // A confirmed sales order wins the linked opportunity.
   subscribe('sales.order.confirmed', async (client, session, event) => {

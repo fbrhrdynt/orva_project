@@ -1,0 +1,30 @@
+{
+  "key": "hr",
+  "name": "Human Resources",
+  "description": "Karyawan, struktur, cuti, absensi, klaim biaya & payroll",
+  "route": "/hr",
+  "category": "people",
+  "icon": "id",
+  "color": "indigo",
+  "order": 60,
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.2.0.0",
+  "changelog": [
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Payroll: profil gaji, komponen, BPJS, PPh 21 TER & tahunan, lembur, slip gaji, jurnal Finance.",
+        "Kontrak crewFor & activeEmployees untuk Projects dan Assets."
+      ]
+    },
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Karyawan & data pribadi terlindungi, struktur organisasi, cuti & kalender, absensi, klaim biaya."
+      ]
+    }
+  ]
+}

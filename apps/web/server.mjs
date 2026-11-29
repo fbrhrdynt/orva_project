@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { handleIdentityApi } from '../platform/api/identity.mjs';
 import { handleConsoleApi } from '../platform/api/console.mjs';
 import { handleCompanyApi } from '../platform/api/company.mjs';
-import { implementedModules, initModules } from '../platform/modules.mjs';
+import { implementedModules, initModules, manifests } from '../platform/modules.mjs';
+import { syncRegistry, gateModule, handleRegistryApi } from '../platform/registry.mjs';
 import { getSession } from '../platform/lib/session.mjs';
 import { sendJson } from '../platform/lib/http.mjs';
 import { closePool } from '../platform/lib/db.mjs';
@@ -34,7 +35,9 @@ const BASE_HEADERS = {
 const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
 
 // Client-side routes rendered by the Console SPA (deep links and refresh work).
-const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/crm(\/.*)?$/, /^\/sales(\/.*)?$/, /^\/inventory(\/.*)?$/, /^\/procurement(\/.*)?$/, /^\/finance(\/.*)?$/, /^\/hr(\/.*)?$/, /^\/projects(\/.*)?$/, /^\/settings(\/.*)?$/, /^\/fixed-assets(\/.*)?$/];
+// Platform pages plus one route per module manifest (e.g. /crm, /fixed-assets).
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const APP_ROUTES = [/^\/$/, /^\/apps$/, /^\/notifications$/, /^\/settings(\/.*)?$/, ...manifests.map((m) => new RegExp(`^${escapeRe(m.route)}(\\/.*)?$`))];
 const LEGACY_REDIRECTS = { '/dashboard': '/', '/index.html': '/', '/home': '/' };
 
 function resolveInside(base, relative) {
@@ -65,6 +68,10 @@ function redirect(res, location) {
 async function handleApi(req, res, pathname) {
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
   if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
+  if (await handleRegistryApi(req, res, pathname)) return true;
+  // Module status gate (maintenance answers 503 except for the platform owner).
+  const apiKey = pathname.split('/')[2];
+  if (implementedModules.some((m) => m.key === apiKey) && await gateModule(req, res, apiKey, sendJson)) return true;
   if (await handleCompanyApi(req, res, pathname)) return true;
   for (const m of implementedModules) {
     if (await m.handleApi(req, res, pathname)) return true;
@@ -125,8 +132,15 @@ const server = http.createServer(async (req, res) => {
 });
 
 initModules();
+try {
+  const changes = await syncRegistry(manifests);
+  for (const c of changes) console.log(`ORVA module ${c}`);
+} catch (error) {
+  console.error('ORVA module registry sync failed:', error.message);
+  process.exit(1);
+}
 server.on('error', (error) => { console.error('ORVA web server error:', error); process.exit(1); });
-server.listen(port, host, () => console.log(`ORVA web (${implementedModules.map((m) => m.key).join(', ')}) listening on ${host}:${port}`));
+server.listen(port, host, () => console.log(`ORVA web (${implementedModules.map((m) => `${m.key}@${m.manifest.version}`).join(', ')}) listening on ${host}:${port}`));
 
 function shutdown(signal) {
   console.log(`ORVA received ${signal}, shutting down`);

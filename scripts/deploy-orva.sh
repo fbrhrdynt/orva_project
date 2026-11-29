@@ -63,8 +63,9 @@ sudo -u "$APP_USER" git -C "$APP_DIR" checkout -q -B "$BRANCH" "$TARGET"
 echo "[4/8] Install dependency"
 (cd "$APP_DIR" && sudo -u "$APP_USER" HOME=/tmp npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 
-echo "[5/8] Cek sintaks"
+echo "[5/8] Cek sintaks & manifest modul"
 (cd "$APP_DIR" && sudo -u "$APP_USER" node scripts/check-syntax.mjs)
+(cd "$APP_DIR" && sudo -u "$APP_USER" bash -c "set -a; source '$ENV_FILE'; set +a; node scripts/module.mjs check && node scripts/module.mjs list")
 
 echo "[6/8] Migration database"
 (cd "$APP_DIR" && sudo -u "$APP_USER" bash -c "set -a; source '$ENV_FILE'; set +a; node apps/platform/migrate.mjs")

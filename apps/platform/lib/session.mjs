@@ -116,7 +116,7 @@ export async function getSession(req) {
        FROM core.modules x
        JOIN core.organization_modules om ON om.module_key = x.module_key AND om.organization_id = $1 AND om.enabled = true
        LEFT JOIN core.user_module_access a ON a.module_key = x.module_key AND a.organization_id = $1 AND a.user_id = $2
-      WHERE x.status = 'available' AND ($3::boolean OR COALESCE(a.can_access, false))`,
+      WHERE x.status IN ('available','beta','maintenance') AND ($3::boolean OR COALESCE(a.can_access, false))`,
     [row.organization_id, row.id, isOrgAdmin],
   );
 

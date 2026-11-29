@@ -1,23 +1,26 @@
-// Code-side module registry. The database registry (core.modules) decides
-// which modules exist and who may use them; this file wires the modules that
-// are implemented in this service.
+// Code-side module registry. Modules are discovered from their manifests
+// (apps/module/mod-<key>/module.json, see registry.mjs); the database registry
+// (core.modules) decides which modules exist for whom and in which status.
 //
-// A module exports:
-//   key                       module_key in core.modules
+// A module's entry file (manifest "entry", default api/module.mjs) exports:
+//   key                       module_key, equal to the manifest key
 //   handleApi(req,res,path)   returns true when it handled the request
 //   summary(session)          dashboard KPIs for the Console (optional)
 //   search(session, q)        global search results (optional)
 //   init()                    register event subscribers (optional)
-import * as crm from '../module/mod-crm/api/module.mjs';
-import * as sales from '../module/mod-sales/api/module.mjs';
-import * as inventory from '../module/mod-inventory/api/module.mjs';
-import * as procurement from '../module/mod-procurement/api/module.mjs';
-import * as finance from '../module/mod-finance/api/module.mjs';
-import * as hr from '../module/mod-hr/api/module.mjs';
-import * as projects from '../module/mod-projects/api/module.mjs';
-import * as assets from '../module/mod-assets/api/module.mjs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { loadManifests } from './registry.mjs';
 
-export const implementedModules = [crm, sales, inventory, procurement, finance, hr, projects, assets];
+export const manifests = loadManifests();
+
+export const implementedModules = [];
+for (const m of manifests) {
+  const mod = await import(pathToFileURL(path.join(m.dir, m.entry)).href);
+  if (mod.key !== m.key) throw new Error(`${m.key}: ${m.entry} mengekspor key "${mod.key}", harus "${m.key}"`);
+  if (typeof mod.handleApi !== 'function') throw new Error(`${m.key}: ${m.entry} wajib mengekspor handleApi()`);
+  implementedModules.push(Object.assign(Object.create(null), mod, { manifest: m }));
+}
 
 export function initModules() {
   for (const m of implementedModules) m.init?.();

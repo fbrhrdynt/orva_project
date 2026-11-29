@@ -1,0 +1,26 @@
+{
+  "key": "service",
+  "name": "Service",
+  "description": "Helpdesk: tiket keluhan pelanggan, SLA & jam penanganan",
+  "route": "/service",
+  "category": "sales_customers",
+  "icon": "lifebuoy",
+  "color": "teal",
+  "order": 25,
+  "requires": ["crm", "projects"],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Tiket keluhan pelanggan (customer dari CRM), kanal, kategori, prioritas dan penugasan agen.",
+        "SLA respons & penyelesaian per prioritas dengan penanda terlambat.",
+        "Percakapan: balasan ke pelanggan, pesan pelanggan, catatan internal.",
+        "Jam penanganan masuk ke timesheet Projects; tiket tampil di timeline pelanggan CRM.",
+        "Antrian kerja, laporan SLA & kepuasan pelanggan."
+      ]
+    }
+  ]
+}

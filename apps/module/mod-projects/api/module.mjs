@@ -805,6 +805,39 @@ async function overview(req) {
 }
 
 
+// ------------------------------------------------------ contract for modules
+/** Projects contract for other modules (e.g. Service ticket time). */
+export const contract = {
+  /** Open projects the signed-in user may log time on. */
+  async loggableProjects(session, db = pool) {
+    return (await loggableProjects(db, session)).map((p) => ({ id: p.id, code: p.code, name: p.name, billing_type: p.billing_type }));
+  },
+  /**
+   * Add hours to the user's own draft timesheet cell (project, no task, day).
+   * Returns the timesheet entry id. Throws 422/409 when the user cannot log there.
+   */
+  async logTime(client, session, { project_id, work_date, hours, description = '' }) {
+    const p = (await loggableProjects(client, session)).find((x) => x.id === project_id);
+    if (!p) fail(422, 'Anda bukan anggota proyek layanan yang diatur untuk timesheet, atau proyek sudah ditutup.');
+    const h = decimal(hours, { label: 'Jam', min: 0.25, max: 24, places: 2, required: true });
+    const desc = text(description, { label: 'Keterangan', max: 1000 });
+    const ex = (await client.query(
+      `SELECT * FROM projects.timesheets WHERE user_id = $1 AND project_id = $2 AND task_id IS NULL AND work_date = $3 FOR UPDATE`, [session.user.id, p.id, work_date])).rows[0];
+    let id;
+    if (ex) {
+      if (ex.status !== 'draft') fail(409, 'Timesheet pada proyek & tanggal ini sudah diajukan/disetujui.');
+      await client.query(`UPDATE projects.timesheets SET hours = hours + $2, description = left(concat_ws('; ', NULLIF(description, ''), NULLIF($3, '')), 1000), updated_at = now() WHERE id = $1`, [ex.id, h, desc]);
+      id = ex.id;
+    } else {
+      id = (await client.query(`INSERT INTO projects.timesheets(organization_id, user_id, project_id, work_date, hours, description, billable, worker_name, entered_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$2) RETURNING id`,
+        [session.organization.id, session.user.id, p.id, work_date, h, desc, p.billing_type === 'time_material', session.user.full_name])).rows[0].id;
+    }
+    const day = await client.query(`SELECT sum(hours) AS h FROM projects.timesheets WHERE organization_id = $1 AND user_id = $2 AND work_date = $3`, [session.organization.id, session.user.id, work_date]);
+    if (Number(day.rows[0].h) > 24) fail(422, `Total jam Anda pada ${work_date} melebihi 24 jam.`);
+    return id;
+  },
+};
+
 // ------------------------------------------------- quick log & crew entry
 /** Resolve the worker an entry is for: 'me' or an HR employee of the session's crew. */
 async function resolveWorker(db, s, worker) {

@@ -4,9 +4,10 @@ import { pool } from '../lib/db.mjs';
 import { createRouter, fail, isUuid, readJson, assertSameOrigin, sendJson, HttpError } from '../lib/http.mjs';
 import { requireSession, modulePermissions, hasModule } from '../lib/session.mjs';
 import { implementedModules } from '../modules.mjs';
+import { PLATFORM_VERSION } from '../registry.mjs';
 import { logoUrl } from './company.mjs';
 
-export const PLATFORM_VERSION = '0.2.0.0';
+export { PLATFORM_VERSION };
 
 const CATEGORY_LABELS = {
   sales_customers: 'Sales & Customers',
@@ -24,7 +25,7 @@ async function me(req) {
     pool.query(
       `SELECT o.id, o.name, m.role FROM core.memberships m JOIN core.organizations o ON o.id = m.organization_id
         WHERE m.user_id = $1 AND m.status = 'active' AND o.status = 'active' ORDER BY o.name`, [s.user.id]),
-    pool.query(`SELECT module_key, name, description, route, status, category, icon, color, sort_order, version FROM core.modules ORDER BY sort_order, name`),
+    pool.query(`SELECT module_key, name, description, route, status, status_message, category, icon, color, sort_order, version, implemented FROM core.modules ORDER BY sort_order, name`),
     pool.query(`SELECT preference_key, preference_value FROM core.user_preferences WHERE user_id = $1`, [s.user.id]),
   ]);
   const preferences = Object.fromEntries(prefs.rows.map((r) => [r.preference_key, r.preference_value]));
@@ -133,7 +134,7 @@ async function health() {
   const started = Date.now();
   await pool.query('SELECT 1');
   const migrations = await pool.query(`SELECT count(*) AS applied FROM core.schema_migrations`).catch(() => ({ rows: [{ applied: null }] }));
-  return { status: 'ok', version: PLATFORM_VERSION, database: 'connected', db_latency_ms: Date.now() - started, migrations_applied: migrations.rows[0].applied, modules: implementedModules.map((m) => m.key) };
+  return { status: 'ok', version: PLATFORM_VERSION, database: 'connected', db_latency_ms: Date.now() - started, migrations_applied: migrations.rows[0].applied, modules: implementedModules.map((m) => m.key), module_versions: Object.fromEntries(implementedModules.map((m) => [m.key, m.manifest.version])) };
 }
 
 const match = createRouter('/api/console', [

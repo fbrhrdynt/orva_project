@@ -1,0 +1,37 @@
+{
+  "key": "crm",
+  "name": "CRM",
+  "description": "Leads, pipeline, customers & activities",
+  "route": "/crm",
+  "category": "sales_customers",
+  "icon": "users",
+  "color": "teal",
+  "order": 10,
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.3.1.0",
+  "changelog": [
+    {
+      "version": "0.3.1.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Timeline pelanggan menampilkan tiket Service."
+      ]
+    },
+    {
+      "version": "0.3.0.0",
+      "date": "2026-11-27",
+      "notes": [
+        "CRM v2 di ORVA Console: pipeline kanban, customer, kontak, aktivitas, rencana aktivitas, laporan.",
+        "Kontrak customer/opportunity untuk Sales."
+      ]
+    },
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-20",
+      "notes": [
+        "Pengaturan, peran, akses dan audit."
+      ]
+    }
+  ]
+}

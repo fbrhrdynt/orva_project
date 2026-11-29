@@ -1,0 +1,32 @@
+{
+  "key": "inventory",
+  "name": "Inventory",
+  "description": "Gudang, stok, penerimaan, pengiriman & stock opname",
+  "route": "/inventory",
+  "category": "supply_chain",
+  "icon": "box",
+  "color": "amber",
+  "order": 30,
+  "requires": [
+    "sales"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.1.0",
+  "changelog": [
+    {
+      "version": "0.1.1.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Dokumen cetak memakai logo & profil perusahaan.",
+        "Perbaikan: halaman stok produk tidak lagi menggandakan aksi setelah dimuat ulang."
+      ]
+    },
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-27",
+      "notes": [
+        "Gudang & lokasi, stok, penerimaan, delivery order dari Sales, transfer, stock opname, backorder, valuasi rata-rata, reorder rule."
+      ]
+    }
+  ]
+}

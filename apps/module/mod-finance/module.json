@@ -1,0 +1,38 @@
+{
+  "key": "finance",
+  "name": "Finance",
+  "description": "Akuntansi, jurnal otomatis, kas & bank, laporan keuangan",
+  "route": "/finance",
+  "category": "finance",
+  "icon": "ledger",
+  "color": "green",
+  "order": 50,
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.3.0.0",
+  "changelog": [
+    {
+      "version": "0.3.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Jurnal otomatis aset: perolehan, penyusutan bulanan, pelepasan (laba/rugi), biaya pemeliharaan.",
+        "Akun sistem baru: Beban Penyusutan, Beban Pemeliharaan."
+      ]
+    },
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-28",
+      "notes": [
+        "Jurnal otomatis payroll (konfirmasi, pembayaran, pembatalan) dan klaim biaya HR.",
+        "Akun Hutang Gaji, Hutang PPh 21, Hutang BPJS, Piutang Karyawan."
+      ]
+    },
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-27",
+      "notes": [
+        "Chart of accounts, jurnal otomatis & manual, pembalikan, rekonsiliasi bank, tutup periode, laporan keuangan."
+      ]
+    }
+  ]
+}

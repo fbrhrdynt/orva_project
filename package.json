@@ -4,13 +4,19 @@
   "private": true,
   "type": "module",
   "description": "ORVA ERP platform: console shell, platform services and business modules in one Node.js service.",
-  "engines": { "node": ">=22 <23" },
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
     "start": "node apps/web/server.mjs",
     "migrate": "node apps/platform/migrate.mjs",
     "migrate:status": "node apps/platform/migrate.mjs --status",
-    "check": "node scripts/check-syntax.mjs",
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+    "check": "node scripts/check-syntax.mjs && node scripts/module.mjs check",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "module:list": "node scripts/module.mjs list",
+    "module:check": "node scripts/module.mjs check",
+    "module:new": "node scripts/module.mjs new",
+    "module:release": "node scripts/module.mjs release"
   },
   "dependencies": {
     "pg": "^8.16.3"

@@ -62,7 +62,7 @@ export async function createFixture() {
     orgs[name] = rows[0].id;
     await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'crm', true), ($1, 'sales', true)`, [orgs[name]]);
     // Org B also runs Inventory (integrated flow); org A tests Sales on its own.
-    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true)`, [orgs[name]]);
+    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true), ($1, 'service', true)`, [orgs[name]]);
     // Minimal CRM configuration so the pipeline has stages and lost reasons.
     await pool.query(
       `INSERT INTO crm.records(organization_id, record_type, data) VALUES
@@ -80,7 +80,7 @@ export async function createFixture() {
   };
   await mk('adminA', orgs.A, 'admin', []);
   await mk('memberA', orgs.A, 'member', ['crm', 'sales']);
-  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets']);
+  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets', 'service']);
   await mk('devB', orgs.B, 'member', ['projects']);
   await mk('crmOnlyA', orgs.A, 'member', ['crm']);
   await mk('adminB', orgs.B, 'admin', []);
@@ -94,6 +94,7 @@ export async function createFixture() {
         if (t === 'delivery_lines') await pool.query(`DELETE FROM sales.delivery_lines WHERE delivery_id IN (SELECT id FROM sales.deliveries WHERE organization_id = ANY($1))`, [ids]);
         else await pool.query(`DELETE FROM sales.${t} WHERE organization_id = ANY($1)`, [ids]);
       }
+      await pool.query(`DELETE FROM service.tickets WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.assets WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.categories WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM projects.timesheets WHERE organization_id = ANY($1)`, [ids]);
