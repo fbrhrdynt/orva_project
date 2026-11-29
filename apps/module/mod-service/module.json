@@ -7,10 +7,22 @@
   "icon": "lifebuoy",
   "color": "teal",
   "order": 25,
-  "requires": ["crm", "projects"],
+  "requires": [
+    "crm",
+    "projects"
+  ],
   "entry": "api/module.mjs",
-  "version": "0.1.0.0",
+  "version": "0.2.0.0",
   "changelog": [
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Balasan tiket dikirim ke email pelanggan melalui SMTP pusat (Settings Center) dengan antrian & retry.",
+        "Email konfirmasi saat tiket dibuat dan email penyelesaian (dapat diatur).",
+        "Status pengiriman email per balasan; Reply-To dan tanda tangan helpdesk."
+      ]
+    },
     {
       "version": "0.1.0.0",
       "date": "2026-11-29",

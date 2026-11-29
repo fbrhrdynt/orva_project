@@ -95,6 +95,7 @@ export async function createFixture() {
         else await pool.query(`DELETE FROM sales.${t} WHERE organization_id = ANY($1)`, [ids]);
       }
       await pool.query(`DELETE FROM service.tickets WHERE organization_id = ANY($1)`, [ids]);
+      await pool.query(`DELETE FROM core.email_outbox WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.assets WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.categories WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM projects.timesheets WHERE organization_id = ANY($1)`, [ids]);

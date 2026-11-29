@@ -51,6 +51,7 @@ route('/apps', consoleView(home.apps));
 route('/notifications', consoleView(home.notifications));
 route('/settings/company', consoleView(settings.company));
 route('/settings/modules', consoleView(settings.modules));
+route('/settings/email', consoleView(settings.emails));
 crm.routes(route, guard);
 sales.routes(route, guard);
 inventory.routes(route, guard);

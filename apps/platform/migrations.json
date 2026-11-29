@@ -27,6 +27,8 @@
     "module/mod-hr/migrations/101_hr_payroll.sql",
     "module/mod-assets/migrations/100_assets_foundation.sql",
     "platform/migrations/104_module_registry.sql",
-    "module/mod-service/migrations/100_service_foundation.sql"
+    "module/mod-service/migrations/100_service_foundation.sql",
+    "platform/migrations/105_email_outbox.sql",
+    "module/mod-service/migrations/101_service_email.sql"
   ]
 }

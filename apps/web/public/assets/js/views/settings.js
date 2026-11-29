@@ -111,3 +111,22 @@ async function moduleDrawer(key, done) {
     try { await api(`/api/platform/modules/${key}/releases/${b.dataset.rel}/${b.dataset.a}`, { method: 'POST', body: { reason: ok.reason || '' } }); toast(withdraw ? 'Versi ditarik' : 'Versi dipulihkan'); d.close(); done(); } catch (err) { toastError(err); }
   });
 }
+
+
+// ---------------------------------------------------------- email log (admin)
+const MAIL = { queued: ['Antri', 'blue'], sending: ['Mengirim', 'blue'], retry: ['Dicoba ulang', 'amber'], sent: ['Terkirim', 'green'], failed: ['Gagal', 'red'] };
+export async function emails(el) {
+  el = freshView(el);
+  if (!state.me.membership.is_admin) { render(el, html`<div class="page">${pageHeader({ crumbs: [{ label: 'Pengaturan' }, { label: 'Log Email' }], title: 'Log Email' })}<div class="callout">${icon('lock', 'sm')} Hanya administrator organisasi.</div></div>`); return; }
+  render(el, html`<div class="page">${loadingBlock()}</div>`);
+  const r = await api('/api/company/emails');
+  render(el, html`<div class="page">${pageHeader({ crumbs: [{ label: 'Pengaturan' }, { label: 'Log Email' }], title: 'Log Email', description: 'Email yang dikirim ORVA (balasan helpdesk, notifikasi) melalui server SMTP organisasi. Gagal kirim dicoba ulang otomatis hingga 6 kali.' })}
+    <div class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Server SMTP</h3><p>Dikelola di Settings Center; dipakai berurutan menurut prioritas (failover).</p></div>${state.me.can_manage_settings ? html`<a class="btn sm" href="/admin" data-external>Settings Center</a>` : ''}</div>
+      ${r.servers.length ? html`<div class="table-wrap"><table class="data"><tbody>${r.servers.map((x) => html`<tr><td><b>${x.description}</b><div class="secondary-text">${x.host}:${x.port} · ${x.encryption.toUpperCase()}</div></td><td>${x.from_email || html`<span style="color:var(--red)">alamat pengirim kosong</span>`}</td><td class="num">prioritas ${x.priority}</td><td>${x.ready ? badge('Siap', 'green') : badge('Belum lengkap', 'amber')}${x.last_test_status ? html` ${badge('tes: ' + x.last_test_status)}` : ''}</td></tr>`)}</tbody></table></div>`
+        : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada server SMTP aktif. Email tidak dapat dikirim sampai server ditambahkan di Settings Center → SMTP.</p>`}</div>
+    <div class="card">${r.data.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>Waktu</th><th>Kepada</th><th>Subjek</th><th>Modul</th><th>Status</th><th></th></tr></thead><tbody>
+      ${r.data.map((e) => html`<tr><td class="nowrap small">${fmt.datetime(e.created_at)}</td><td class="small">${e.to_emails.join(', ')}</td><td>${e.subject}${e.last_error && e.status !== 'sent' ? html`<div class="secondary-text" style="color:var(--red)">${e.last_error}</div>` : ''}</td><td class="small">${e.module_key}</td>
+        <td>${badge(...MAIL[e.status])}<div class="secondary-text">${e.status === 'sent' ? `${fmt.datetime(e.sent_at)}${e.server_name ? ' · ' + e.server_name : ''}` : `${e.attempts} percobaan`}</div></td><td>${['failed', 'retry'].includes(e.status) ? html`<button class="btn sm" data-retry="${e.id}">Kirim ulang</button>` : ''}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada email.</p>`}</div></div>`);
+  el.addEventListener('click', async (e) => { const b = e.target.closest('[data-retry]'); if (!b) return; try { await api(`/api/company/emails/${b.dataset.retry}/retry`, { method: 'POST', body: {} }); toast('Dijadwalkan kirim ulang'); setTimeout(() => emails(el), 1500); } catch (err) { toastError(err); } });
+}

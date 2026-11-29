@@ -98,7 +98,8 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Inventory (warehouses, locations, stock levels, receipts, delivery orders from Sales, transfers, stock counts, backorders, moving-average valuation, reorder rules, stock ledger) | Existing |
 | Procurement (suppliers, purchase requisitions with approval, RFQs and offer comparison, purchase orders with value-based approval and revisions, goods receipts via Inventory, service receipts, supplier bills matched to received quantities, debit notes, supplier payments, supplier performance, AP aging, reorder-based requisitions) | Existing |
 | Finance (chart of accounts, journals, automatic and manual double-entry, reversals, bank reconciliation, period lock, P&L, balance sheet, trial balance, general ledger, cash, partner balances) | Existing |
-| Email sending (quotations/invoices) | Planned — SMTP transport not implemented |
+| Email: platform mailer (SMTP servers from Settings Center, priority failover, outbox with retries, Log Email page); used by Service replies, acknowledgements and resolution notices | Existing |
+| Email for quotations/invoices, inbound email (IMAP) into tickets | Planned |
 | Pricelists, sales returns, multi-currency documents | Planned |
 | Purchase returns, purchase contracts, budget checks | Planned |
 | Budgeting, cost centers, fixed asset depreciation, tax reports (e-Faktur), multi-currency revaluation | Planned |
@@ -113,6 +114,6 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Asset revaluation, partial disposal, asset creation from Procurement bills | Planned |
 | Service / Helpdesk (tickets from CRM customers, SLA per priority, assignment, replies / customer messages / internal notes, resolution & satisfaction, time pushed to the Projects timesheet, CRM timeline, reports) | Existing |
 | Module registry (per-module versions & changelogs, release history, beta/maintenance/disabled, version withdrawal, module generator) | Existing |
-| Service: email/WhatsApp channels, customer portal, business-hours SLA | Planned |
+| Service: inbound email & WhatsApp, customer portal, business-hours SLA | Planned |
 | Other modules (Manufacturing, …) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

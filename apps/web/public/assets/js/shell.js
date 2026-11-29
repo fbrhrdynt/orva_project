@@ -25,6 +25,7 @@ const CONSOLE_NAV = () => [
   { label: 'Modul aktif', items: state.me.modules.filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
   { label: 'Pengaturan', items: [
     { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
+    ...(state.me.membership.is_admin ? [{ label: 'Log Email', href: '/settings/email', icon: 'mail', match: /^\/settings\/email/ }] : []),
     ...(state.me.can_manage_settings ? [{ label: 'Registry Modul', href: '/settings/modules', icon: 'layers', match: /^\/settings\/modules/ }, { label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] : []),
   ] },
 ];

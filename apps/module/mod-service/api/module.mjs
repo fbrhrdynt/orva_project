@@ -14,6 +14,7 @@ import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
 import { getOrgSetting, saveOrgSetting } from '../../../platform/lib/settings.mjs';
 import { contract as crm } from '../../mod-crm/api/module.mjs';
 import { contract as projects } from '../../mod-projects/api/module.mjs';
+import { enqueueEmail, emailStatuses, emailConfigured, isEmail } from '../../../platform/lib/mailer.mjs';
 
 export const key = 'service';
 const M = key;
@@ -30,7 +31,35 @@ async function settings(orgId, db = pool) {
   const st = await getOrgSetting(orgId, 'service', db);
   const sla = {};
   for (const p of PRIORITIES) sla[p] = { response: Number(st.sla?.[p]?.response) || DEFAULT_SLA[p].response, resolution: Number(st.sla?.[p]?.resolution) || DEFAULT_SLA[p].resolution };
-  return { sla, service_project_id: st.service_project_id || null };
+  const email = { enabled: st.email?.enabled !== false, send_ack: st.email?.send_ack !== false, send_resolved: st.email?.send_resolved !== false, reply_to: st.email?.reply_to || '', signature: st.email?.signature || '' };
+  return { sla, service_project_id: st.service_project_id || null, email };
+}
+
+// ------------------------------------------------------------------ email
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rootId = (t) => `<ticket-${t.id}@orva>`;
+/** Can this ticket be answered by email? Returns { ok, reason }. */
+async function emailReady(db, s, t, cfg) {
+  if (!cfg.email.enabled) return { ok: false, reason: 'Email helpdesk dinonaktifkan di SLA & Kategori.' };
+  if (!isEmail(t.contact_email)) return { ok: false, reason: 'Tiket tidak memiliki email pelanggan.' };
+  if (!(await emailConfigured(s.organization.id, db))) return { ok: false, reason: 'Belum ada server SMTP aktif di Settings Center.' };
+  return { ok: true };
+}
+/** Queue an email about the ticket; returns the outbox id. */
+async function queueTicketEmail(db, s, t, cfg, { kind, body }) {
+  const org = (await db.query(`SELECT name FROM core.organizations WHERE id = $1`, [s.organization.id])).rows[0].name;
+  const greeting = `Yth. ${t.contact_name || t.customer_name || 'Pelanggan'},`;
+  const sign = cfg.email.signature || `${s.user.full_name}\n${org}`;
+  const footer = `Nomor tiket: ${t.number}. Mohon sertakan nomor tiket ini (biarkan [${t.number}] di subjek) bila membalas.`;
+  const subject = kind === 'ack' ? `[${t.number}] Tiket diterima: ${t.subject}` : kind === 'resolved' ? `[${t.number}] Selesai: ${t.subject}` : `Re: [${t.number}] ${t.subject}`;
+  const text = `${greeting}\n\n${body}\n\n${sign}\n\n--\n${footer}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1A2334;line-height:1.55;max-width:640px">
+    <p>${escHtml(greeting)}</p><div style="white-space:pre-wrap">${escHtml(body)}</div><p style="white-space:pre-wrap;margin-top:22px">${escHtml(sign)}</p>
+    <hr style="border:0;border-top:1px solid #e2e6ee;margin:22px 0 10px"><p style="font-size:12px;color:#6b7385">${escHtml(footer)}</p></div>`;
+  return enqueueEmail(db, s, {
+    module: M, refType: 'service.ticket', refId: t.id, to: t.contact_email, subject, text, html, replyTo: isEmail(cfg.email.reply_to) ? cfg.email.reply_to : undefined,
+    messageId: kind === 'ack' ? rootId(t) : undefined, inReplyTo: kind === 'ack' ? undefined : rootId(t), references: kind === 'ack' ? undefined : rootId(t),
+  });
 }
 async function ensureDefaults(db, orgId) {
   const has = await db.query(`SELECT 1 FROM service.categories WHERE organization_id = $1 LIMIT 1`, [orgId]);
@@ -102,7 +131,11 @@ async function getTicket(req, url, { id }) {
     pool.query(`SELECT e.id, e.event_type, e.summary, e.created_at, u.full_name AS actor_name FROM service.events e LEFT JOIN core.users u ON u.id = e.actor_id WHERE e.ticket_id = $1 ORDER BY e.created_at DESC`, [id]),
     t.customer_id ? pool.query(`SELECT id, number, subject, status, created_at FROM service.tickets WHERE organization_id = $1 AND customer_id = $2 AND id <> $3 ORDER BY created_at DESC LIMIT 8`, [s.organization.id, t.customer_id, id]) : { rows: [] },
   ]);
-  return { data: { ...t, messages: messages.rows, time: time.rows, events: events.rows, customer_history: history.rows, can_update: can(s, M, 'update'), can_supervise: can(s, M, 'approve') } };
+  const statuses = await emailStatuses(messages.rows.map((m) => m.email_id).filter(Boolean));
+  for (const m of messages.rows) if (m.email_id) { const e = statuses.get(m.email_id); m.email_status = e?.status || 'unknown'; m.email_error = e?.last_error || ''; m.email_sent_at = e?.sent_at || null; }
+  const cfg = await settings(s.organization.id);
+  const ready = await emailReady(pool, s, t, cfg);
+  return { data: { ...t, email_ready: ready.ok, email_reason: ready.reason || '', messages: messages.rows, time: time.rows, events: events.rows, customer_history: history.rows, can_update: can(s, M, 'update'), can_supervise: can(s, M, 'approve') } };
 }
 
 // ---------------------------------------------------------------- create
@@ -149,6 +182,11 @@ async function createTicket(req) {
         addHours(now, cfg.sla[v.priority].response), addHours(now, cfg.sla[v.priority].resolution), s.user.id]);
     const t = rows[0];
     await logEvent(client, s, t.id, 'created', `Tiket ${number} dibuat (${v.channel})`);
+    if (cfg.email.send_ack && b.send_ack !== false && (await emailReady(client, s, t, cfg)).ok) {
+      const ackBody = `Terima kasih, laporan Anda sudah kami terima dengan nomor ${number}.\n\nPerihal: ${t.subject}\nTarget respons kami: ${cfg.sla[t.priority].response} jam.`;
+      const emailId = await queueTicketEmail(client, s, t, cfg, { kind: 'ack', body: ackBody });
+      await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id, email_id, email_to) VALUES ($1,'system',$2,$3,$4,$5)`, [t.id, `Email konfirmasi tiket dikirim ke pelanggan.\n\n${ackBody}`, s.user.id, emailId, t.contact_email]);
+    }
     await notify(client, s, assignee, `Tiket baru: ${number}`, v.subject, ticketLink(t.id));
     await publish(client, s, 'service.ticket.created', eventPayload(t, { status_label: 'dibuat' }));
     return { status: 201, body: { data: { id: t.id, number } } };
@@ -182,12 +220,19 @@ async function ticketAction(req, url, { id, action }) {
       case 'reply': case 'customer': case 'note': {
         const body = text(b.body, { label: 'Pesan', max: 20000, required: true });
         if (['closed', 'cancelled'].includes(t.status)) fail(409, 'Tiket sudah ditutup.');
-        await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id) VALUES ($1,$2,$3,$4)`, [id, action, body, s.user.id]);
+        let emailId = null;
+        if (action === 'reply' && b.send_email !== false) {
+          const cfg = await settings(s.organization.id, client);
+          const ready = await emailReady(client, s, t, cfg);
+          if (!ready.ok && b.send_email === true) fail(422, `Balasan tidak dapat dikirim lewat email: ${ready.reason}`);
+          if (ready.ok) emailId = await queueTicketEmail(client, s, t, cfg, { kind: 'reply', body });
+        }
+        await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id, email_id, email_to) VALUES ($1,$2,$3,$4,$5,$6)`, [id, action, body, s.user.id, emailId, emailId ? t.contact_email : '']);
         if (action === 'reply') {
           const f = { status: b.wait_customer ? 'pending' : t.status === 'resolved' ? t.status : 'open' };
           if (!t.first_response_at) { f.first_response_at = now; f.response_breached = now > new Date(t.response_due); }
           if (!t.assignee_id) f.assignee_id = s.user.id;
-          await set(f, b.wait_customer ? 'Dibalas; menunggu pelanggan' : 'Dibalas ke pelanggan');
+          await set(f, `${b.wait_customer ? 'Dibalas; menunggu pelanggan' : 'Dibalas ke pelanggan'}${emailId ? ` (email ke ${t.contact_email})` : ''}`);
         } else if (action === 'customer') {
           await set({ status: ['pending', 'resolved'].includes(t.status) || t.status === 'new' ? (t.assignee_id ? 'open' : 'new') : t.status, resolved_at: t.status === 'resolved' ? null : t.resolved_at }, t.status === 'resolved' ? 'Pelanggan menanggapi; tiket dibuka kembali' : 'Pesan pelanggan dicatat');
           await notify(client, s, t.assignee_id, `Tanggapan pelanggan: ${t.number}`, body.slice(0, 200), link);
@@ -208,6 +253,12 @@ async function ticketAction(req, url, { id, action }) {
         if (!t.first_response_at) { f.first_response_at = now; f.response_breached = now > new Date(t.response_due); }
         if (!t.assignee_id) f.assignee_id = s.user.id;
         await set(f, `Diselesaikan${f.resolution_breached ? ' (melewati SLA)' : ''}`);
+        const cfgR = await settings(s.organization.id, client);
+        if (cfgR.email.send_resolved && b.send_email !== false && (await emailReady(client, s, t, cfgR)).ok) {
+          const resBody = `Laporan Anda telah kami selesaikan.\n\n${note}\n\nBila masih ada kendala, cukup balas email ini.`;
+          const emailId = await queueTicketEmail(client, s, t, cfgR, { kind: 'resolved', body: resBody });
+          await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id, email_id, email_to) VALUES ($1,'system',$2,$3,$4,$5)`, [id, `Email penyelesaian dikirim ke pelanggan.\n\n${resBody}`, s.user.id, emailId, t.contact_email]);
+        }
         await publish(client, s, 'service.ticket.resolved', eventPayload(t, { status_label: 'diselesaikan' }));
         if (t.created_by !== s.user.id) await notify(client, s, t.created_by, `Tiket diselesaikan: ${t.number}`, note.slice(0, 200), link);
         return { data: { id } };
@@ -283,7 +334,7 @@ async function getSettings(req) {
   const [cfg, cats, ag] = await Promise.all([settings(s.organization.id), pool.query(`SELECT * FROM service.categories WHERE organization_id = $1 ORDER BY active DESC, name`, [s.organization.id]), agents(pool, s.organization.id)]);
   let projectsList = [];
   try { projectsList = await projects.loggableProjects(s); } catch { projectsList = []; }
-  return { data: { ...cfg, categories: cats.rows, agents: ag, projects: projectsList, can_edit: can(s, M, 'approve') } };
+  return { data: { ...cfg, categories: cats.rows, agents: ag, projects: projectsList, can_edit: can(s, M, 'approve'), smtp_ready: await emailConfigured(s.organization.id) } };
 }
 async function putSettings(req) {
   const s = await requirePermission(req, M, 'approve');
@@ -300,7 +351,10 @@ async function putSettings(req) {
     const ok = await pool.query(`SELECT 1 FROM projects.projects WHERE id = $1 AND organization_id = $2 AND status IN ('planning','active','on_hold')`, [requireUuid(projectId, 'Proyek'), s.organization.id]);
     if (!ok.rowCount) fail(422, 'Proyek layanan tidak ditemukan atau sudah ditutup.');
   }
-  await saveOrgSetting(s.organization.id, 'service', { sla, service_project_id: projectId }, s.user.id);
+  const e = b.email || {};
+  const email = { enabled: e.enabled !== false, send_ack: e.send_ack !== false, send_resolved: e.send_resolved !== false, reply_to: text(e.reply_to, { label: 'Alamat balasan', max: 254 }), signature: text(e.signature, { label: 'Tanda tangan', max: 1000 }) };
+  if (email.reply_to && !isEmail(email.reply_to)) fail(422, 'Alamat balasan (Reply-To) tidak valid.');
+  await saveOrgSetting(s.organization.id, 'service', { sla, service_project_id: projectId, email }, s.user.id);
   await audit(null, s, { action: 'UPDATE', resourceType: 'service.settings', summary: 'Updated service SLA settings', moduleKey: M });
   return { data: { ok: true } };
 }

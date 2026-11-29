@@ -9,6 +9,7 @@ import { handleConsoleApi } from '../platform/api/console.mjs';
 import { handleCompanyApi } from '../platform/api/company.mjs';
 import { implementedModules, initModules, manifests } from '../platform/modules.mjs';
 import { syncRegistry, gateModule, handleRegistryApi } from '../platform/registry.mjs';
+import { startOutboxWorker } from '../platform/lib/mailer.mjs';
 import { getSession } from '../platform/lib/session.mjs';
 import { sendJson } from '../platform/lib/http.mjs';
 import { closePool } from '../platform/lib/db.mjs';
@@ -139,6 +140,7 @@ try {
   console.error('ORVA module registry sync failed:', error.message);
   process.exit(1);
 }
+startOutboxWorker();
 server.on('error', (error) => { console.error('ORVA web server error:', error); process.exit(1); });
 server.listen(port, host, () => console.log(`ORVA web (${implementedModules.map((m) => `${m.key}@${m.manifest.version}`).join(', ')}) listening on ${host}:${port}`));
 

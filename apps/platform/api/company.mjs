@@ -5,6 +5,7 @@ import { pool } from '../lib/db.mjs';
 import { createRouter, dispatch, fail, readJson, text } from '../lib/http.mjs';
 import { requireSession } from '../lib/session.mjs';
 import { audit } from '../lib/audit.mjs';
+import { retryEmail, smtpServers, isEmail } from '../lib/mailer.mjs';
 
 const MAX_LOGO = 512 * 1024;
 export const PROFILE_FIELDS = {
@@ -88,12 +89,35 @@ async function serveLogo(req, url, params, res) {
   res.end(rows[0].data);
 }
 
+async function emailLog(req, url) {
+  const s = await requireSession(req);
+  requireAdmin(s);
+  const status = url.searchParams.get('status');
+  const values = [s.organization.id]; let extra = '';
+  if (status) { values.push(status); extra = `AND e.status = $2`; }
+  const [rows, servers] = await Promise.all([
+    pool.query(`SELECT e.id, e.module_key, e.reference_type, e.reference_id, e.to_emails, e.subject, e.status, e.attempts, e.last_error, e.sent_at, e.created_at, e.next_attempt_at, u.full_name AS created_by_name, sv.description AS server_name
+                  FROM core.email_outbox e LEFT JOIN core.users u ON u.id = e.created_by LEFT JOIN core.smtp_servers sv ON sv.id = e.smtp_server_id
+                 WHERE e.organization_id = $1 ${extra} ORDER BY e.created_at DESC LIMIT 200`, values),
+    smtpServers(s.organization.id),
+  ]);
+  return { data: rows.rows, servers: servers.map((x) => ({ id: x.id, description: x.description, host: x.host, port: x.port, encryption: x.encryption, from_email: x.from_email, priority: x.priority, ready: isEmail(x.from_email), last_test_status: x.last_test_status })) };
+}
+async function retry(req, url, { id }) {
+  const s = await requireSession(req);
+  requireAdmin(s);
+  if (!(await retryEmail(s.organization.id, id))) fail(409, 'Email ini tidak dalam status gagal/antri ulang.');
+  return { data: { ok: true } };
+}
+
 const match = createRouter('/api/company', [
   ['GET', '', getCompany],
   ['PUT', '', saveCompany],
   ['GET', '/logo', serveLogo],
   ['PUT', '/logo', uploadLogo],
   ['DELETE', '/logo', deleteLogo],
+  ['GET', '/emails', emailLog],
+  ['POST', '/emails/:id/retry', retry],
 ]);
 
 export function handleCompanyApi(req, res, pathname) {
