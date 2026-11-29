@@ -53,7 +53,9 @@ test('registry: releases recorded and owner-only API', async () => {
   assert.equal((await admin.get('/api/platform/modules')).status, 403, 'org admins are not platform owners');
   const list = (await owner.get('/api/platform/modules')).data;
   assert.ok(list.data.find((m) => m.module_key === KEY).implemented);
-  assert.equal((await owner.put('/api/platform/modules/quality/status', { status: 'available' })).status, 409, 'not implemented in this build');
+  const planned = list.data.find((m) => !m.implemented);
+  assert.ok(planned, 'catalog has a planned module');
+  assert.equal((await owner.put(`/api/platform/modules/${planned.module_key}/status`, { status: 'available' })).status, 409, 'not implemented in this build');
 });
 
 test('registry: maintenance gate, withdraw and restore', async () => {
