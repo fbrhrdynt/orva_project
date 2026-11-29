@@ -3,6 +3,7 @@
 import { pool, tx } from '../../../platform/lib/db.mjs';
 import { fail, readJson, requireUuid, isUuid, text, decimal, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission } from '../../../platform/lib/session.mjs';
+import { fieldPolicy } from '../../../platform/lib/access.mjs';
 import { audit } from '../../../platform/lib/audit.mjs';
 import { saveOrgSetting } from '../../../platform/lib/settings.mjs';
 import { MODULE, ensureDefaults, logDocEvent, docEvents, salesSettings, DEFAULT_SETTINGS } from './common.mjs';
@@ -83,6 +84,7 @@ export async function createProduct(req) {
   const b = await readJson(req);
   return tx(async (client) => {
     const p = await productInput(client, s.organization.id, b);
+    if (fieldPolicy(s, 'sales.cost_price') !== 'visible') p.cost_price = 0;  // role may not set cost
     const exists = await client.query(`SELECT 1 FROM sales.products WHERE organization_id = $1 AND sku = $2`, [s.organization.id, p.sku]);
     if (exists.rowCount) fail(409, `SKU ${p.sku} sudah digunakan produk lain.`);
     const { rows } = await client.query(
@@ -100,9 +102,10 @@ export async function updateProduct(req, url, { id }) {
   const s = await requirePermission(req, MODULE, 'update');
   const b = await readJson(req);
   return tx(async (client) => {
-    const before = await client.query(`SELECT sku, name, sale_price FROM sales.products WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [id, s.organization.id]);
+    const before = await client.query(`SELECT sku, name, sale_price, cost_price FROM sales.products WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [id, s.organization.id]);
     if (!before.rowCount) fail(404, 'Produk tidak ditemukan.');
     const p = await productInput(client, s.organization.id, b);
+    if (fieldPolicy(s, 'sales.cost_price') !== 'visible') p.cost_price = Number(before.rows[0].cost_price);  // keep the stored cost
     const dup = await client.query(`SELECT 1 FROM sales.products WHERE organization_id = $1 AND sku = $2 AND id <> $3`, [s.organization.id, p.sku, id]);
     if (dup.rowCount) fail(409, `SKU ${p.sku} sudah digunakan produk lain.`);
     await client.query(

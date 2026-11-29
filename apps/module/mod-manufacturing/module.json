@@ -12,8 +12,28 @@
     "inventory"
   ],
   "entry": "api/module.mjs",
-  "version": "0.1.1.0",
+  "version": "0.1.2.0",
+  "access": {
+    "actions": [
+      {
+        "key": "manufacturing.orders.cancel",
+        "label": "Batalkan manufacturing order",
+        "hint": "",
+        "routes": [
+          "POST /orders/:id/actions/cancel"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.1.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Aksi khusus dapat diblokir per role melalui editor role di Settings Center."
+      ]
+    },
     {
       "version": "0.1.1.0",
       "date": "2026-11-29",

@@ -1,6 +1,7 @@
 // HR analytics contract: headcount, payroll cost, leave.
 import { pool } from '../../../platform/lib/db.mjs';
 import { byMonth, num } from '../../../platform/lib/analytics.mjs';
+import { fieldPolicy } from '../../../platform/lib/access.mjs';
 
 export async function analytics(s, r) {
   const org = s.organization.id;
@@ -12,10 +13,16 @@ export async function analytics(s, r) {
     pool.query(`SELECT COALESCE(d.name, 'Tanpa departemen') AS label, count(*) AS value FROM hr.employees e LEFT JOIN hr.departments d ON d.id = e.department_id WHERE e.organization_id = $1 AND e.status = 'active' GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, [org]),
   ]);
   const hcRows = byMonth(r.months, hc.rows, ['headcount']); const payRows = byMonth(r.months, pay.rows, ['payroll']);
-  return {
+  const out = {
     section: 'SDM', order: 40,
     kpis: [{ key: 'headcount', label: 'Karyawan', value: hcRows.at(-1)?.headcount || 0, format: 'number', exec: true }, { key: 'payroll', label: 'Biaya gaji (termasuk BPJS)', value: num(payRows.reduce((t, x) => t + x.payroll, 0)), format: 'money' }, { key: 'leave', label: 'Hari cuti diambil', value: num(leave.rows[0].days), format: 'number' }],
     charts: [{ key: 'headcount', title: 'Jumlah karyawan (akhir bulan)', format: 'number', kind: 'line', series: [{ key: 'headcount', label: 'Karyawan' }], rows: hcRows }, { key: 'payroll', title: 'Biaya gaji per bulan', format: 'money', kind: 'column', series: [{ key: 'payroll', label: 'Biaya gaji' }], rows: payRows }],
     tops: [{ key: 'dept', title: 'Karyawan per departemen', format: 'number', rows: dep.rows.map((x) => ({ label: x.label, value: Number(x.value) })) }],
   };
+  // Payroll cost is salary data: hidden for roles with "Gaji & payroll" hidden.
+  if (fieldPolicy(s, 'hr.salary') === 'hidden') {
+    out.kpis = out.kpis.filter((k) => k.key !== 'payroll');
+    out.charts = out.charts.filter((c) => c.key !== 'payroll');
+  }
+  return out;
 }

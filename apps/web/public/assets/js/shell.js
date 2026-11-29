@@ -12,6 +12,10 @@ export async function loadMe() {
 export const moduleMeta = (key) => state.me.modules.find((m) => m.module_key === key);
 export const canUse = (key) => !!moduleMeta(key)?.accessible;
 export const can = (key, action) => !!moduleMeta(key)?.permissions?.includes(action);
+/** Role policy for a declared sensitive field: 'visible' | 'readonly' | 'hidden'. */
+export const fieldAccess = (key) => state.me.restrictions?.fields?.[key] || 'visible';
+/** False when the role blocks a declared action (e.g. 'sales.invoices.cancel'). */
+export const actionAllowed = (key) => !state.me.restrictions?.denied_actions?.includes(key);
 
 /** Register a module's sidebar navigation: [{ label, items:[{ label, href, icon, match }] }]. */
 export function registerNav(moduleKey, nav) { state.navs[moduleKey] = nav; }

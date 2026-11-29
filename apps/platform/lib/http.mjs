@@ -91,6 +91,11 @@ export function createRouter(prefix, routes) {
  * Dispatch a request through a router created with createRouter. Handlers get
  * (req, url, params) and return a JSON body, or { status, body } for non-200.
  */
+// Access-policy hook (platform/lib/access.mjs): may throw, returns properties to mask.
+let policyHook = null;
+let maskHook = null;
+export function setPolicyHook(fn, mask) { policyHook = fn; maskHook = mask; }
+
 export async function dispatch(match, req, res, pathname, label) {
   const found = match(req.method, pathname);
   if (!found) { sendJson(res, 404, { error: 'Endpoint tidak ditemukan.' }); return true; }
@@ -98,8 +103,10 @@ export async function dispatch(match, req, res, pathname, label) {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') assertSameOrigin(req);
     const url = new URL(req.url, 'http://orva.local');
+    const masked = policyHook ? await policyHook(req, pathname) : null;
     const result = await found.route.handler(req, url, found.params, res);
     if (result === undefined) return true; // handler wrote the response itself
+    if (masked?.size && result && typeof result === 'object') maskHook(result.body !== undefined && result.status ? result.body : result, masked);
     if (result && result.status && result.body !== undefined) sendJson(res, result.status, result.body);
     else sendJson(res, 200, result);
   } catch (error) {

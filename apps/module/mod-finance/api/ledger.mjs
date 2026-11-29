@@ -1,6 +1,7 @@
 // Finance ledger engine: default chart of accounts, journals, posting rules
 // (balanced, period lock) and automatic entries from other modules' events.
 import { pool } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { fail } from '../../../platform/lib/http.mjs';
 import { nextNumber } from '../../../platform/lib/audit.mjs';
 import { getOrgSetting } from '../../../platform/lib/settings.mjs';
@@ -392,5 +393,5 @@ Object.assign(handlers, {
 async function reverseBySource(db, s, sourceKey, reason) {
   const { rows } = await db.query(`SELECT * FROM finance.entries WHERE organization_id = $1 AND source_key = $2 FOR UPDATE`, [s.organization.id, sourceKey]);
   if (!rows.length || rows[0].reversed_by) return;
-  await reverseEntry(db, s, rows[0], { date: new Date().toISOString().slice(0, 10), reason: reason || 'Dokumen sumber dibatalkan', sourceKey: `${sourceKey}:reversal` });
+  await reverseEntry(db, s, rows[0], { date: todayIso(), reason: reason || 'Dokumen sumber dibatalkan', sourceKey: `${sourceKey}:reversal` });
 }

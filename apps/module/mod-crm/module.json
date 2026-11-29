@@ -9,8 +9,36 @@
   "order": 10,
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.3.1.0",
+  "version": "0.3.2.0",
+  "access": {
+    "scopes": [
+      {
+        "resource": "crm.leads",
+        "label": "Leads"
+      },
+      {
+        "resource": "crm.contacts",
+        "label": "Kontak"
+      },
+      {
+        "resource": "crm.opportunities",
+        "label": "Opportunity / pipeline"
+      },
+      {
+        "resource": "crm.activities",
+        "label": "Aktivitas"
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.3.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Cakupan data per role (semua data / hanya milik sendiri) untuk leads, kontak, opportunity, aktivitas tampil di editor role."
+      ]
+    },
     {
       "version": "0.3.1.0",
       "date": "2026-11-28",

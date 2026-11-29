@@ -2,7 +2,7 @@
 // attendance, expense claims and configuration.
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, timeline, barList, emptyState, errorState, loadingBlock } from '../components.js';
-import { registerNav, can, state } from '../shell.js';
+import { registerNav, can, state, fieldAccess } from '../shell.js';
 
 const M = 'hr';
 const crumbs = (...rest) => [{ label: 'HR', href: '/hr' }, ...rest];
@@ -21,7 +21,7 @@ registerNav(M, [
   { label: 'Karyawan', items: [{ label: 'Direktori Karyawan', href: '/hr/employees', icon: 'users' }, { label: 'Struktur Organisasi', href: '/hr/org-chart', icon: 'layers' }] },
   { label: 'Kehadiran', items: [{ label: 'Cuti & Izin', href: '/hr/leave', icon: 'calendar' }, { label: 'Kalender Cuti', href: '/hr/leave-calendar', icon: 'clock' }, { label: 'Absensi', href: '/hr/attendance', icon: 'checkCircle' }] },
   { label: 'Keuangan', items: [{ label: 'Klaim Biaya', href: '/hr/expenses', icon: 'receipt' }] },
-  { label: 'Payroll', when: () => isHr(), items: [{ label: 'Proses Payroll', href: '/hr/payroll', icon: 'money', match: /^\/hr\/(payroll\/?$|payroll\/[0-9a-f-]{36}|payslips)/ }, { label: 'Data Gaji Karyawan', href: '/hr/payroll/salaries', icon: 'users' }, { label: 'Komponen & Pengaturan', href: '/hr/payroll/settings', icon: 'settings' }] },
+  { label: 'Payroll', when: () => isHr() && fieldAccess('hr.salary') !== 'hidden', items: [{ label: 'Proses Payroll', href: '/hr/payroll', icon: 'money', match: /^\/hr\/(payroll\/?$|payroll\/[0-9a-f-]{36}|payslips)/ }, { label: 'Data Gaji Karyawan', href: '/hr/payroll/salaries', icon: 'users' }, { label: 'Komponen & Pengaturan', href: '/hr/payroll/settings', icon: 'settings' }] },
   { label: 'Konfigurasi', items: [{ label: 'Departemen & Jabatan', href: '/hr/config/structure', icon: 'building' }, { label: 'Jenis Cuti & Jatah', href: '/hr/config/leave', icon: 'percent' }, { label: 'Hari Libur', href: '/hr/config/holidays', icon: 'calendar' }] },
 ]);
 

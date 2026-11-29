@@ -11,8 +11,10 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadManifests } from './registry.mjs';
+import { registerAccess } from './lib/access.mjs';
 
 export const manifests = loadManifests();
+registerAccess(manifests);
 
 export const implementedModules = [];
 for (const m of manifests) {

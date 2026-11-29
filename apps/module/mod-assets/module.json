@@ -11,8 +11,36 @@
     "hr"
   ],
   "entry": "api/module.mjs",
-  "version": "0.1.1.0",
+  "version": "0.1.2.0",
+  "access": {
+    "actions": [
+      {
+        "key": "assets.assets.dispose",
+        "label": "Lepas / jual aset",
+        "hint": "Membuat jurnal pelepasan aset",
+        "routes": [
+          "POST /assets/:id/actions/dispose"
+        ]
+      },
+      {
+        "key": "assets.depreciation.run",
+        "label": "Jalankan penyusutan",
+        "hint": "Memposting jurnal penyusutan periode",
+        "routes": [
+          "POST /depreciation/run"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.1.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Aksi khusus dapat diblokir per role melalui editor role di Settings Center."
+      ]
+    },
     {
       "version": "0.1.1.0",
       "date": "2026-11-29",

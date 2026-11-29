@@ -79,3 +79,34 @@ Rules for modules:
 - Routes must be unique and may not use platform paths (`/assets`, `/api`,
   `/admin`, `/login`, `/settings`, ...).
 - Applied migrations are never edited; add a new file instead.
+
+## Role access policies (`access` in module.json)
+
+A module declares what the Settings Center role editor (Roles & Permissions)
+can restrict beyond the read/create/update/delete/export/approve matrix. The
+platform enforces it in `http.dispatch` (apps/platform/lib/access.mjs); an
+organization administrator is never restricted.
+
+```json
+"access": {
+  "scopes":  [{ "resource": "sales.orders", "label": "Sales order" }],
+  "actions": [{ "key": "sales.orders.cancel", "label": "Batalkan sales order",
+                "routes": ["POST /orders/:id/actions/cancel"] }],
+  "fields":  [{ "key": "sales.cost_price", "label": "Harga pokok produk",
+                "policies": ["visible", "readonly", "hidden"],
+                "mask": ["cost_price"], "paths": ["/*"],
+                "block": ["/export/stock"], "writes": ["PUT /products/*"] }]
+}
+```
+
+- **scopes**: the module reads them with `recordScope(session, resource)`
+  (`own` = only records the user owns).
+- **actions**: allowed by default; a role that blocks one gets 403 on its
+  routes (relative to `/api/<module>`, `:x` = one segment, trailing `*` = rest).
+- **fields**: `hidden` empties the `mask` properties in JSON answers on
+  `paths` and answers 403 on `block`; `readonly` and `hidden` answer 403 on
+  `writes`. Where a value leaves through a contract (analytics, dashboard
+  summary) or a save must keep the stored value, the module checks
+  `fieldPolicy(session, key)` itself.
+- The browser gets the user's restrictions in `/api/console/me`
+  (`fieldAccess(key)` and `actionAllowed(key)` in shell.js).

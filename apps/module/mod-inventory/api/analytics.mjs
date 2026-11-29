@@ -1,6 +1,7 @@
 // Inventory analytics contract: stock value and movements.
 import { pool } from '../../../platform/lib/db.mjs';
 import { byMonth, num } from '../../../platform/lib/analytics.mjs';
+import { fieldPolicy } from '../../../platform/lib/access.mjs';
 
 export async function analytics(s, r) {
   const org = s.organization.id;
@@ -16,6 +17,10 @@ export async function analytics(s, r) {
                    JOIN inventory.product_stock ps ON ps.organization_id = q.organization_id AND ps.product_id = q.product_id WHERE q.organization_id = $1 GROUP BY 1 HAVING sum(q.quantity) > 0 ORDER BY 2 DESC LIMIT 8`, [org]),
   ]);
   const v = val.rows[0];
+  // Stock values are cost: a role with "Harga pokok & nilai persediaan" hidden sees counts only.
+  if (fieldPolicy(s, 'inventory.cost') === 'hidden') {
+    return { section: 'Persediaan', order: 30, kpis: [{ key: 'products', label: 'Produk berstok', value: Number(v.products), format: 'number', hint: 'Nilai persediaan disembunyikan untuk role Anda' }], charts: [], tops: [] };
+  }
   return {
     section: 'Persediaan', order: 30,
     kpis: [{ key: 'value', label: 'Nilai persediaan', value: num(v.value), format: 'money', hint: `${v.products} produk berstok`, exec: true }],

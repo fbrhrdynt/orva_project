@@ -3,6 +3,7 @@
 // accounts) through the organization's SMTP servers (platform outbox).
 // Sending a quotation by email also marks it as sent.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { fail, readJson, requireUuid, text } from '../../../platform/lib/http.mjs';
 import { requirePermission } from '../../../platform/lib/session.mjs';
 import { publish } from '../../../platform/lib/audit.mjs';
@@ -99,7 +100,7 @@ export async function sendEmail(req, url, { kind, id }) {
     if (k.doc === 'quotation') {
       if (!['draft', 'approved', 'sent'].includes(doc.status)) fail(409, 'Quotation pada status ini tidak dapat dikirim.');
       if (doc.approval_required && !doc.approved_at) fail(409, 'Quotation ini memerlukan persetujuan sebelum dikirim ke customer.');
-      if (doc.valid_until < new Date().toISOString().slice(0, 10)) fail(409, 'Quotation sudah kedaluwarsa. Buat revisi dengan masa berlaku baru.');
+      if (doc.valid_until < todayIso()) fail(409, 'Quotation sudah kedaluwarsa. Buat revisi dengan masa berlaku baru.');
     }
     if (k.doc === 'order' && doc.status === 'cancelled') fail(409, 'Sales Order dibatalkan.');
     const to = String(b.to || '').split(/[,;\s]+/).filter(Boolean);

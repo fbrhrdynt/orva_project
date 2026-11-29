@@ -2,6 +2,7 @@
 // their configuration records. Stored as typed JSON documents in crm.records,
 // validated against the entity contract in entities.mjs.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import {
   createRouter, dispatch, fail, readJson, isUuid, requireUuid, pageParams, pagination, DATE_RE,
 } from '../../../platform/lib/http.mjs';
@@ -13,7 +14,7 @@ import { ENTITIES, ENTITY_KEYS, MAIN_ENTITIES, sortableKeys } from './entities.m
 export const key = 'crm';
 const OPEN_ACTIVITY = `COALESCE(data->>'status','Planned') NOT IN ('Completed','Cancelled')`;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const titleOf = (entity, data) => String(data?.[ENTITIES[entity].title] || '').trim();
 
 function assertEntity(entity) {

@@ -11,8 +11,60 @@
     "sales"
   ],
   "entry": "api/module.mjs",
-  "version": "0.2.1.0",
+  "version": "0.2.2.0",
+  "access": {
+    "actions": [
+      {
+        "key": "inventory.operations.validate",
+        "label": "Validasi operasi stok",
+        "hint": "Penerimaan, pengiriman, transfer & penyesuaian",
+        "routes": [
+          "POST /operations/:id/actions/validate"
+        ]
+      },
+      {
+        "key": "inventory.operations.cancel",
+        "label": "Batalkan operasi stok",
+        "hint": "",
+        "routes": [
+          "POST /operations/:id/actions/cancel"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "key": "inventory.cost",
+        "label": "Harga pokok & nilai persediaan",
+        "hint": "Harga pokok rata-rata, nilai stok, nilai pergerakan, export stok",
+        "policies": [
+          "visible",
+          "hidden"
+        ],
+        "mask": [
+          "cost_price",
+          "average_cost",
+          "unit_cost",
+          "value",
+          "stock_value"
+        ],
+        "paths": [
+          "/*"
+        ],
+        "block": [
+          "/export/stock"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.2.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Kebijakan akses role: harga pokok & nilai persediaan dapat disembunyikan (layar, export, analytics, dashboard); validasi & pembatalan operasi dapat diblokir per role."
+      ]
+    },
     {
       "version": "0.2.1.0",
       "date": "2026-11-29",

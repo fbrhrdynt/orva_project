@@ -9,11 +9,13 @@
 import { pool, tx } from '../../../platform/lib/db.mjs';
 import { fail, readJson, requireUuid, text, decimal, dateValue, oneOf } from '../../../platform/lib/http.mjs';
 import { requireSession, hasModule, can } from '../../../platform/lib/session.mjs';
+import { fieldPolicy } from '../../../platform/lib/access.mjs';
 import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
 import { baseCurrency, getOrgSetting, saveOrgSetting } from '../../../platform/lib/settings.mjs';
 
 const M = 'hr';
-const isHrOfficer = (s) => s.isOrgAdmin || can(s, M, 'approve');
+// HR officers run payroll, unless their role hides "Gaji & payroll" (own payslips stay visible).
+const isHrOfficer = (s) => s.isOrgAdmin || (can(s, M, 'approve') && fieldPolicy(s, 'hr.salary') !== 'hidden');
 const rp = (n) => Math.round(Number(n) || 0);
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 

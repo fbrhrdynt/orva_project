@@ -9,8 +9,45 @@
   "order": 50,
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.3.1.0",
+  "version": "0.3.2.0",
+  "access": {
+    "actions": [
+      {
+        "key": "finance.entries.post",
+        "label": "Posting jurnal manual",
+        "hint": "",
+        "routes": [
+          "POST /entries/:id/actions/post"
+        ]
+      },
+      {
+        "key": "finance.entries.reverse",
+        "label": "Balik (reverse) jurnal",
+        "hint": "",
+        "routes": [
+          "POST /entries/:id/actions/reverse"
+        ]
+      },
+      {
+        "key": "finance.reconcile",
+        "label": "Rekonsiliasi bank",
+        "hint": "",
+        "routes": [
+          "POST /reconcile/:account_id"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.3.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Aksi khusus dapat diblokir per role melalui editor role di Settings Center.",
+        "Perbaikan: tanggal \"hari ini\" (jurnal otomatis, pembalikan, laporan) memakai zona waktu bisnis Asia/Jakarta, bukan UTC — sebelumnya dokumen antara pukul 00.00–07.00 WIB tercatat di tanggal kemarin."
+      ]
+    },
     {
       "version": "0.3.1.0",
       "date": "2026-11-29",

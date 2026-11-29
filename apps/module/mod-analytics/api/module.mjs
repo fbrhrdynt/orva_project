@@ -6,6 +6,7 @@ import { requirePermission, can, hasModule } from '../../../platform/lib/session
 import { audit } from '../../../platform/lib/audit.mjs';
 import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import { monthList } from '../../../platform/lib/analytics.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 
 export const key = 'analytics';
 const M = key;
@@ -15,8 +16,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Resolve a period: 12m (default), ytd, last_year, or custom from/to (max 36 months). */
 export function resolveRange(url, now = new Date()) {
   const period = url.searchParams.get('period') || '12m';
-  const y = now.getUTCFullYear(); const m = now.getUTCMonth();
-  let from; let to = iso(now);
+  const t = todayIso(now); const y = Number(t.slice(0, 4)); const m = Number(t.slice(5, 7)) - 1;
+  let from; let to = t;
   if (period === 'ytd') from = `${y}-01-01`;
   else if (period === 'last_year') { from = `${y - 1}-01-01`; to = `${y - 1}-12-31`; }
   else if (period === 'custom') {

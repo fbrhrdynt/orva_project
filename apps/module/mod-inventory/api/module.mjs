@@ -1,7 +1,9 @@
 // ORVA Inventory module: API routes, Console summary/search and event wiring.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission } from '../../../platform/lib/session.mjs';
+import { fieldPolicy } from '../../../platform/lib/access.mjs';
 import { audit, subscribe } from '../../../platform/lib/audit.mjs';
 import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import {
@@ -10,7 +12,7 @@ import {
 } from './stock.mjs';
 
 export const key = MODULE;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 // ---------------------------------------------------------------- stock
 async function listStock(req, url) {
@@ -238,11 +240,12 @@ async function operationInput(client, s, b, type) {
   if (b.lines.length > 300) fail(422, 'Maksimal 300 baris per operasi.');
   const products = await resolveProducts(client, org, b.lines.map((l) => l.product_id));
   const seen = new Set();
+  const costHidden = fieldPolicy(s, 'inventory.cost') === 'hidden';  // the role cannot see, so cannot set, cost
   const lines = b.lines.map((l, i) => {
     const p = products.get(l.product_id);
     if (type === 'adjustment') { if (seen.has(l.product_id)) fail(422, `${p.name} tercantum lebih dari sekali.`); seen.add(l.product_id); }
     const quantity = decimal(l.quantity, { label: `Qty baris ${i + 1}`, min: type === 'adjustment' ? 0 : 0.0001, max: 1e9, required: true });
-    return { product_id: p.id, sku: p.sku, name: p.name, uom_name: p.uom_name, quantity, unit_cost: type === 'receipt' ? decimal(l.unit_cost ?? p.cost_price, { label: `Harga pokok baris ${i + 1}`, min: 0, max: 1e13 }) : 0 };
+    return { product_id: p.id, sku: p.sku, name: p.name, uom_name: p.uom_name, quantity, unit_cost: type === 'receipt' ? decimal((costHidden ? null : l.unit_cost) ?? p.cost_price, { label: `Harga pokok baris ${i + 1}`, min: 0, max: 1e13 }) : 0 };
   });
   return {
     operation_type: type, source_location_id: src.id, destination_location_id: dst.id,
@@ -433,7 +436,9 @@ export async function summary(session) {
   return {
     title: 'Inventory', currency: o.currency,
     kpis: [
-      { key: 'stock_value', label: 'Nilai persediaan', value: o.stock_value, format: 'currency', hint: `${o.stocked_products} produk berstok`, link: '/inventory/stock' },
+      fieldPolicy(session, 'inventory.cost') === 'hidden'
+        ? { key: 'stocked_products', label: 'Produk berstok', value: o.stocked_products, format: 'number', link: '/inventory/stock' }
+        : { key: 'stock_value', label: 'Nilai persediaan', value: o.stock_value, format: 'currency', hint: `${o.stocked_products} produk berstok`, link: '/inventory/stock' },
       { key: 'to_deliver', label: 'Pengiriman siap proses', value: o.operations.delivery?.open || 0, format: 'number', link: '/inventory/operations?type=delivery&status=open' },
       { key: 'to_receive', label: 'Penerimaan siap proses', value: o.operations.receipt?.open || 0, format: 'number', link: '/inventory/operations?type=receipt&status=open' },
       { key: 'low_stock', label: 'Stok di bawah minimum', value: o.low_stock, format: 'number', tone: o.low_stock ? 'warning' : 'neutral', link: '/inventory/stock?low=1' },

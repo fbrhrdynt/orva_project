@@ -8,6 +8,7 @@
 // approve = supervisors (work centers, cancel MOs). Products come from the
 // Sales catalog contract; stock from the Inventory contract.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, can } from '../../../platform/lib/session.mjs';
 import { audit, publish, nextNumber, subscribe } from '../../../platform/lib/audit.mjs';
@@ -19,7 +20,7 @@ export const key = 'manufacturing';
 const M = key;
 const round4 = (n) => Math.round(Number(n) * 10000) / 10000;
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const EPS = 0.00005;
 
 async function logEvent(db, s, orderId, type, summary) {

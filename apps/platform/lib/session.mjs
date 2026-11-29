@@ -122,14 +122,21 @@ export async function getSession(req) {
 
   let rolePermissions = null;
   const recordScopes = new Map();
+  const deniedActions = new Set();
+  const fieldPolicies = new Map();
   if (!isOrgAdmin && row.role_id) {
-    const [perms, scopes] = await Promise.all([
+    const [perms, scopes, actions, fields] = await Promise.all([
       pool.query(`SELECT permission_key, effect FROM core.role_permissions WHERE role_id = $1`, [row.role_id]),
       pool.query(`SELECT resource_key, scope_type FROM core.role_record_scopes WHERE role_id = $1`, [row.role_id]),
+      pool.query(`SELECT resource_key, action_key FROM core.role_action_policies WHERE role_id = $1 AND allowed = false`, [row.role_id]),
+      pool.query(`SELECT resource_key, field_key, policy FROM core.role_field_policies WHERE role_id = $1 AND policy <> 'visible'`, [row.role_id]),
     ]);
     rolePermissions = { allow: new Set(), deny: new Set() };
     for (const p of perms.rows) rolePermissions[p.effect === 'deny' ? 'deny' : 'allow'].add(p.permission_key);
     for (const s of scopes.rows) recordScopes.set(s.resource_key, s.scope_type);
+    for (const a of actions.rows) deniedActions.add(`${a.resource_key}.${a.action_key}`);
+    // 'masked' (older policy value) behaves as hidden.
+    for (const f of fields.rows) fieldPolicies.set(`${f.resource_key}.${f.field_key}`, f.policy === 'masked' ? 'hidden' : f.policy);
   }
 
   req._orvaSession = {
@@ -141,6 +148,8 @@ export async function getSession(req) {
     modules: new Set(modulesResult.rows.map((r) => r.module_key)),
     rolePermissions,
     recordScopes,
+    deniedActions,
+    fieldPolicies,
   };
   return req._orvaSession;
 }

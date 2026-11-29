@@ -11,8 +11,28 @@
     "hr"
   ],
   "entry": "api/module.mjs",
-  "version": "0.2.2.0",
+  "version": "0.2.3.0",
+  "access": {
+    "actions": [
+      {
+        "key": "projects.billing.invoice",
+        "label": "Tagih proyek ke customer",
+        "hint": "Membuat invoice draft di Sales",
+        "routes": [
+          "POST /projects/:id/invoice"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.2.3.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Aksi khusus dapat diblokir per role melalui editor role di Settings Center."
+      ]
+    },
     {
       "version": "0.2.2.0",
       "date": "2026-11-29",

@@ -2,10 +2,10 @@
 // salary data per employee, salary components and BPJS/overtime settings.
 import { html, raw, render, icon, api, fmt, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, formFields, collect, validate, timeline, emptyState, errorState, loadingBlock } from '../components.js';
-import { can, state } from '../shell.js';
+import { can, state, fieldAccess } from '../shell.js';
 import { letterhead } from './settings.js';
 
-const isHr = () => state.me.membership.is_admin || can('hr', 'approve');
+const isHr = () => state.me.membership.is_admin || (can('hr', 'approve') && fieldAccess('hr.salary') !== 'hidden');
 const crumbs = (...rest) => [{ label: 'HR', href: '/hr' }, { label: 'Payroll', href: '/hr/payroll' }, ...rest];
 const STATUS = { draft: ['Draft', ''], confirmed: ['Dikonfirmasi', 'blue'], paid: ['Dibayar', 'green'], cancelled: ['Dibatalkan', 'red'] };
 const PTKP = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];

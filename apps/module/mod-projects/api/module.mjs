@@ -8,6 +8,7 @@
 //   project managers edit their projects, approve their projects' timesheets
 //   (never their own, unless org admin) and bill them through Sales.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, can } from '../../../platform/lib/session.mjs';
 import { audit, nextNumber, subscribe } from '../../../platform/lib/audit.mjs';
@@ -25,7 +26,7 @@ const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 const STAGE_LABEL = { todo: 'To do', in_progress: 'Dikerjakan', review: 'Review', done: 'Selesai', cancelled: 'Dibatalkan' };
 const NIL = '00000000-0000-0000-0000-000000000000';
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const mondayOf = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return addDays(iso, -((d.getUTCDay() + 6) % 7)); };
 

@@ -33,6 +33,8 @@ async function me(req) {
     user: s.user,
     organization: { id: s.organization.id, name: s.organization.name, profile: s.organization.profile, logo_url: await logoUrl(s.organization.id) },
     membership: { role: s.membership.role, is_admin: s.isOrgAdmin },
+    // Role restrictions (Settings Center → Roles): field policies other than visible and blocked actions.
+    restrictions: { fields: Object.fromEntries(s.fieldPolicies || []), denied_actions: [...(s.deniedActions || [])] },
     organizations: orgs.rows,
     modules: modules.rows.map((m) => ({
       ...m,

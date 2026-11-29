@@ -8,6 +8,7 @@
 //   managers approve requests of their direct reports (by the employee ↔ user link)
 //   every employee sees and edits their own requests through /api/hr/me
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, requireSession, hasModule, can } from '../../../platform/lib/session.mjs';
 import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
@@ -16,7 +17,7 @@ import { payrollRoutes } from './payroll.mjs';
 
 export const key = 'hr';
 const M = key;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const PERSONAL = ['birth_date', 'gender', 'national_id', 'tax_id', 'personal_email', 'personal_phone', 'address', 'bank_account', 'emergency_contact', 'notes'];
 const DEFAULT_LEAVE_TYPES = [['ANNUAL', 'Cuti Tahunan', 12, true, true], ['SICK', 'Sakit (dengan surat dokter)', 0, false, true], ['MATERNITY', 'Cuti Melahirkan', 90, false, true], ['SPECIAL', 'Cuti Khusus / Izin Penting', 0, false, true], ['UNPAID', 'Izin Tidak Dibayar', 0, false, false]];

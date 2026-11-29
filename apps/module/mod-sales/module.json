@@ -11,8 +11,106 @@
     "crm"
   ],
   "entry": "api/module.mjs",
-  "version": "0.3.1.0",
+  "version": "0.3.2.0",
+  "access": {
+    "scopes": [
+      {
+        "resource": "sales.quotations",
+        "label": "Quotation",
+        "hint": "Berdasarkan salesperson dokumen"
+      },
+      {
+        "resource": "sales.orders",
+        "label": "Sales order",
+        "hint": "Berdasarkan salesperson dokumen"
+      }
+    ],
+    "actions": [
+      {
+        "key": "sales.quotations.approve",
+        "label": "Setujui quotation",
+        "hint": "Approval diskon atau nilai di atas batas",
+        "routes": [
+          "POST /quotations/:id/actions/approve"
+        ]
+      },
+      {
+        "key": "sales.orders.cancel",
+        "label": "Batalkan sales order",
+        "hint": "Membatalkan order yang sudah dikonfirmasi",
+        "routes": [
+          "POST /orders/:id/actions/cancel"
+        ]
+      },
+      {
+        "key": "sales.invoices.post",
+        "label": "Posting invoice",
+        "hint": "Menerbitkan invoice dan membuat jurnal piutang",
+        "routes": [
+          "POST /invoices/:id/actions/post"
+        ]
+      },
+      {
+        "key": "sales.invoices.cancel",
+        "label": "Batalkan invoice",
+        "hint": "Membatalkan invoice beserta jurnalnya",
+        "routes": [
+          "POST /invoices/:id/actions/cancel"
+        ]
+      },
+      {
+        "key": "sales.invoices.credit_note",
+        "label": "Buat credit note",
+        "hint": "Retur atau pengurangan tagihan",
+        "routes": [
+          "POST /invoices/:id/actions/credit_note"
+        ]
+      },
+      {
+        "key": "sales.payments.register",
+        "label": "Catat pembayaran customer",
+        "hint": "",
+        "routes": [
+          "POST /invoices/:id/actions/register_payment"
+        ]
+      },
+      {
+        "key": "sales.payments.cancel",
+        "label": "Batalkan pembayaran customer",
+        "hint": "",
+        "routes": [
+          "POST /payments/:id/cancel"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "key": "sales.cost_price",
+        "label": "Harga pokok produk",
+        "hint": "Kolom harga pokok di master produk Sales",
+        "policies": [
+          "visible",
+          "readonly",
+          "hidden"
+        ],
+        "mask": [
+          "cost_price"
+        ],
+        "paths": [
+          "/*"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.3.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Kebijakan akses role: harga pokok produk dapat disembunyikan/hanya-lihat, aksi khusus (batal, posting, credit note, pembayaran) dapat diblokir per role, cakupan data quotation & order."
+      ]
+    },
     {
       "version": "0.3.1.0",
       "date": "2026-11-29",

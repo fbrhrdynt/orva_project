@@ -8,6 +8,7 @@
 // category settings). Customers come from CRM through the CRM contract and
 // tickets appear on the customer's CRM timeline (service.ticket.* events).
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, can } from '../../../platform/lib/session.mjs';
 import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
@@ -26,7 +27,7 @@ const OPEN = ['new', 'open', 'pending'];
 const DEFAULT_SLA = { low: { response: 24, resolution: 120 }, normal: { response: 8, resolution: 48 }, high: { response: 4, resolution: 24 }, urgent: { response: 1, resolution: 8 } };
 const DEFAULT_CATEGORIES = ['Pertanyaan', 'Keluhan produk', 'Pengiriman', 'Tagihan & pembayaran', 'Permintaan layanan'];
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const addHours = (d, h) => new Date(new Date(d).getTime() + h * 3600000);
 
 async function settings(orgId, db = pool) {

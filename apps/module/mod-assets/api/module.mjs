@@ -7,6 +7,7 @@
 // approve = confirm assets, post depreciation, dispose, book maintenance cost.
 // Finance journals are produced from assets.* events.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, can } from '../../../platform/lib/session.mjs';
 import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
@@ -18,7 +19,7 @@ const M = key;
 const METHODS = ['straight_line', 'declining_balance', 'none'];
 const POSTINGS = ['bank', 'cash', 'payable', 'opening', 'none'];
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const ym = (iso) => iso.slice(0, 7);
 const monthsBetween = (a, b) => { const [y1, m1] = a.split('-').map(Number); const [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
 const addMonths = (p, n) => { const [y, m] = p.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };

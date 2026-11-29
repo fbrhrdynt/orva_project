@@ -1,6 +1,7 @@
 // Inventory core: default locations, stock quantities, operations, validation
 // (stock moves + moving-average valuation) and the Sales integration.
 import { pool } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { fail, isUuid } from '../../../platform/lib/http.mjs';
 import { nextNumber, publish } from '../../../platform/lib/audit.mjs';
 import { contract as catalog } from '../../mod-sales/api/contract.mjs';
@@ -144,7 +145,7 @@ export async function insertOperation(db, session, op, lines) {
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15) RETURNING *`,
     [session.organization.id, number, op.operation_type, op.status || 'draft', op.source_location_id, op.destination_location_id, op.partner_id || null,
       op.partner_name || '', op.origin || '', op.source_module || null, op.source_document_id || null, op.backorder_of || null,
-      op.scheduled_date || new Date().toISOString().slice(0, 10), op.notes || '', session.user.id]);
+      op.scheduled_date || todayIso(), op.notes || '', session.user.id]);
   await replaceOperationLines(db, rows[0].id, lines);
   return rows[0];
 }
@@ -253,7 +254,7 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
   await publish(db, session, `inventory.${op.operation_type}.done`, {
     operation_id: op.id, number: op.number, source_module: op.source_module, source_document_id: op.source_document_id, origin: op.origin,
     lines: doneLines, backorder_id: back?.id || null, link: `/inventory/operations/${op.id}`,
-    operation_type: op.operation_type, partner_name: op.partner_name, done_date: new Date().toISOString().slice(0, 10),
+    operation_type: op.operation_type, partner_name: op.partner_name, done_date: todayIso(),
     // Valuation for accounting: receipts/deliveries use the line values, stock counts the in/out differences.
     total_value: round2(op.operation_type === 'adjustment' ? 0 : doneLines.reduce((a, l) => a + l.value, 0)),
     adjustments: valueMoves,

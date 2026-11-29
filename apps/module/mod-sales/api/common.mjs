@@ -1,12 +1,13 @@
 // Shared Sales helpers: defaults, settings, line computation, document history.
 import { pool } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { fail, isUuid, text, decimal } from '../../../platform/lib/http.mjs';
 import { getOrgSetting, baseCurrency } from '../../../platform/lib/settings.mjs';
 import { recordScope } from '../../../platform/lib/session.mjs';
 
 export const MODULE = 'sales';
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+export { todayIso };
 export function addDays(iso, days) {
   const d = new Date(iso + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + Number(days || 0));

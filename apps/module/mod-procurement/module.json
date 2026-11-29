@@ -12,8 +12,68 @@
     "inventory"
   ],
   "entry": "api/module.mjs",
-  "version": "0.1.2.0",
+  "version": "0.1.3.0",
+  "access": {
+    "actions": [
+      {
+        "key": "procurement.orders.approve",
+        "label": "Setujui purchase order",
+        "hint": "",
+        "routes": [
+          "POST /orders/:id/actions/approve"
+        ]
+      },
+      {
+        "key": "procurement.orders.cancel",
+        "label": "Batalkan purchase order",
+        "hint": "",
+        "routes": [
+          "POST /orders/:id/actions/cancel"
+        ]
+      },
+      {
+        "key": "procurement.bills.post",
+        "label": "Posting tagihan supplier",
+        "hint": "",
+        "routes": [
+          "POST /bills/:id/actions/post"
+        ]
+      },
+      {
+        "key": "procurement.bills.reverse",
+        "label": "Balik (reverse) tagihan supplier",
+        "hint": "",
+        "routes": [
+          "POST /bills/:id/actions/reverse"
+        ]
+      },
+      {
+        "key": "procurement.payments.register",
+        "label": "Catat pembayaran supplier",
+        "hint": "",
+        "routes": [
+          "POST /bills/:id/actions/register_payment"
+        ]
+      },
+      {
+        "key": "procurement.payments.cancel",
+        "label": "Batalkan pembayaran supplier",
+        "hint": "",
+        "routes": [
+          "POST /payments/:id/cancel"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.1.3.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Aksi khusus dapat diblokir per role melalui editor role di Settings Center."
+      ]
+    },
     {
       "version": "0.1.2.0",
       "date": "2026-11-29",

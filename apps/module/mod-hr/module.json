@@ -9,8 +9,67 @@
   "order": 60,
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.2.1.0",
+  "version": "0.2.2.0",
+  "access": {
+    "actions": [
+      {
+        "key": "hr.payroll.confirm",
+        "label": "Konfirmasi payroll",
+        "hint": "Mengunci slip gaji dan membuat jurnal beban gaji",
+        "routes": [
+          "POST /payroll/runs/:id/actions/confirm"
+        ]
+      },
+      {
+        "key": "hr.payroll.pay",
+        "label": "Tandai payroll dibayar",
+        "hint": "",
+        "routes": [
+          "POST /payroll/runs/:id/actions/pay"
+        ]
+      },
+      {
+        "key": "hr.payroll.cancel",
+        "label": "Batalkan payroll",
+        "hint": "",
+        "routes": [
+          "POST /payroll/runs/:id/actions/cancel"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "key": "hr.salary",
+        "label": "Gaji & payroll",
+        "hint": "Profil gaji, komponen, payroll run, slip gaji karyawan lain, export bank. Slip gaji milik sendiri tetap terlihat.",
+        "policies": [
+          "visible",
+          "readonly",
+          "hidden"
+        ],
+        "block": [
+          "/payroll/runs*",
+          "/payroll/profiles*",
+          "/payroll/components*",
+          "/payroll/settings"
+        ],
+        "writes": [
+          "POST /payroll/*",
+          "PUT /payroll/*",
+          "DELETE /payroll/*"
+        ]
+      }
+    ]
+  },
   "changelog": [
+    {
+      "version": "0.2.2.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Kebijakan akses role: data gaji & payroll dapat disembunyikan atau hanya-lihat (slip gaji sendiri tetap terlihat); konfirmasi, bayar & batal payroll dapat diblokir per role."
+      ]
+    },
     {
       "version": "0.2.1.0",
       "date": "2026-11-29",

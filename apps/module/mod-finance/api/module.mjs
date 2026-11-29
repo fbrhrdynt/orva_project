@@ -1,6 +1,7 @@
 // ORVA Finance module: accounts, journals, entries, bank reconciliation,
 // financial reports, period lock, Console summary/search and event wiring.
 import { pool, tx } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, dateValue, oneOf, pageParams, pagination, DATE_RE } from '../../../platform/lib/http.mjs';
 import { requirePermission } from '../../../platform/lib/session.mjs';
 import { audit, subscribe } from '../../../platform/lib/audit.mjs';
@@ -11,7 +12,7 @@ import {
 } from './ledger.mjs';
 
 export const key = MODULE;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const SUBTYPES = ['cash', 'bank', 'receivable', 'inventory', 'tax_in', 'current_asset', 'fixed_asset', 'payable', 'tax_out', 'current_liability', 'long_term_liability', 'equity', 'retained_earnings', 'revenue', 'other_income', 'cogs', 'expense', 'other_expense', 'other'];
 
 function range(url) {

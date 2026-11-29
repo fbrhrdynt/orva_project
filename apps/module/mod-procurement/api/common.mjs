@@ -1,13 +1,14 @@
 // Shared Procurement helpers: settings, line pricing, document history,
 // approver notifications.
 import { pool } from '../../../platform/lib/db.mjs';
+import { todayIso } from '../../../platform/lib/dates.mjs';
 import { fail, isUuid, text, decimal } from '../../../platform/lib/http.mjs';
 import { getOrgSetting, baseCurrency } from '../../../platform/lib/settings.mjs';
 import { contract as catalog } from '../../mod-sales/api/contract.mjs';
 
 export const MODULE = 'procurement';
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+export { todayIso };
 export function addDays(iso, days) {
   const d = new Date(iso + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + Number(days || 0));

@@ -16,8 +16,9 @@ import { pool, tx } from './lib/db.mjs';
 import { createRouter, dispatch, fail, readJson, text, oneOf } from './lib/http.mjs';
 import { requireSession, getSession } from './lib/session.mjs';
 import { audit } from './lib/audit.mjs';
+import { validateAccess } from './lib/access.mjs';
 
-export const PLATFORM_VERSION = '0.4.0.0';
+export const PLATFORM_VERSION = '0.4.1.0';
 const moduleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../module');
 export const VERSION_RE = /^0\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 export const KEY_RE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -52,6 +53,7 @@ export function validateManifest(m, dirName = `mod-${m?.key}`) {
     });
   }
   if (m.requires && (!Array.isArray(m.requires) || m.requires.some((r) => !KEY_RE.test(r)))) errs.push('requires harus daftar key modul');
+  errs.push(...validateAccess(m));
   return errs;
 }
 
