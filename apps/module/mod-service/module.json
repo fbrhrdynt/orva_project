@@ -12,8 +12,17 @@
     "projects"
   ],
   "entry": "api/module.mjs",
-  "version": "0.2.0.0",
+  "version": "0.3.0.0",
   "changelog": [
+    {
+      "version": "0.3.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Email masuk (IMAP): balasan pelanggan otomatis masuk ke tiketnya (nomor [TCK/…] di subjek atau thread), riwayat kutipan dibuang.",
+        "Email baru tanpa nomor tiket membuat tiket baru (customer dikenali dari email CRM); balasan ke tiket tertutup membuka tiket baru.",
+        "Perlindungan loop & duplikat (Message-ID), cek kotak masuk berkala dan tombol cek sekarang."
+      ]
+    },
     {
       "version": "0.2.0.0",
       "date": "2026-11-29",

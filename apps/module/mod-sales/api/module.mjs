@@ -6,6 +6,7 @@ import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import { MODULE, ownScope } from './common.mjs';
 import * as md from './masterdata.mjs';
 import * as doc from './documents.mjs';
+import { emailDraft, sendEmail } from './email.mjs';
 import { subscribe } from '../../../platform/lib/audit.mjs';
 export { contract } from './contract.mjs';
 
@@ -115,6 +116,11 @@ const match = createRouter('/api/sales', [
   ['POST', '/invoices/:id/actions/:action', doc.invoiceAction],
   ['GET', '/payments', doc.listPayments],
   ['POST', '/payments/:id/cancel', doc.cancelPayment],
+  // email to customers
+  ...['quotations', 'orders', 'invoices'].flatMap((kind) => [
+    ['GET', `/${kind}/:id/email`, (req, url, p) => emailDraft(req, url, { kind, id: p.id })],
+    ['POST', `/${kind}/:id/email`, (req, url, p) => sendEmail(req, url, { kind, id: p.id })],
+  ]),
   // reports
   ['GET', '/reports', reports],
 ]);

@@ -11,8 +11,16 @@
     "crm"
   ],
   "entry": "api/module.mjs",
-  "version": "0.2.0.0",
+  "version": "0.3.0.0",
   "changelog": [
+    {
+      "version": "0.3.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Kirim quotation, sales order dan invoice ke customer via email (SMTP organisasi): isi dokumen lengkap dalam email, CC, pesan dapat diubah.",
+        "Riwayat & status email per dokumen; quotation yang dikirim via email otomatis berstatus terkirim."
+      ]
+    },
     {
       "version": "0.2.0.0",
       "date": "2026-11-28",

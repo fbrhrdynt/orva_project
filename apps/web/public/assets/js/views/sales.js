@@ -373,6 +373,7 @@ export async function quotationView(el, id) {
   }
   if (['sent', 'approved', 'rejected', 'pending_approval'].includes(s) && upd) A.push(html`<button class="btn" data-a="revise">${icon('edit', 'sm')} Revisi</button>`);
   A.push(html`<a class="btn" href="/sales/quotations/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak / PDF</a>`);
+  if (['draft', 'approved', 'sent'].includes(s) && can(M, 'update')) A.push(html`<button class="btn" data-email-doc="quotations" data-id="${id}">${icon('mail', 'sm')} Kirim email</button>`);
   const more = [];
   if (['sent', 'approved'].includes(s) && upd) more.push(['mark_rejected', 'Ditolak customer']);
   if (['draft', 'pending_approval', 'approved', 'sent'].includes(s) && upd) more.push(['cancel', 'Batalkan']);
@@ -448,6 +449,7 @@ export async function orderView(el, id) {
   if (d.status !== 'cancelled' && upd && toDeliver) A.push(html`<button class="btn" data-deliver>${icon('truck', 'sm')} Catat pengiriman</button>`);
   if (d.status !== 'cancelled' && upd && toInvoice) A.push(html`<button class="btn primary" data-invoice>${icon('receipt', 'sm')} Buat invoice</button>`);
   A.push(html`<a class="btn" href="/sales/orders/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak</a>`);
+  if (can(M, 'update')) A.push(html`<button class="btn" data-email-doc="orders" data-id="${id}">${icon('mail', 'sm')} Kirim email</button>`);
   if (d.status === 'confirmed' && upd && !d.deliveries.length && !d.invoices.some((i) => i.status === 'posted')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
   render(el, html`<div class="page">
     ${pageHeader({ crumbs: crumbs({ label: 'Sales Orders', href: '/sales/orders' }, { label: d.number }), title: d.number, description: `${d.customer_name} · ${money(d.amount_total, d.currency)}`, actions: html`${A}` })}
@@ -514,6 +516,7 @@ export async function invoiceView(el, id) {
   if (d.status === 'draft' && upd) A.push(html`<button class="btn" data-cancel-draft>Batalkan draft</button><button class="btn primary" data-post>${icon('check', 'sm')} Posting invoice</button>`);
   if (d.status === 'posted' && !isCN && ['not_paid', 'partial'].includes(d.payment_state) && upd) A.push(html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
   if (d.status !== 'draft') A.push(html`<a class="btn" href="/sales/invoices/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak / PDF</a>`);
+  if (d.status === 'posted' && can(M, 'update')) A.push(html`<button class="btn" data-email-doc="invoices" data-id="${id}">${icon('mail', 'sm')} Kirim email</button>`);
   if (d.status === 'posted' && !isCN && d.payment_state === 'not_paid' && can(M, 'approve')) A.push(html`<button class="btn ghost" data-credit>${icon('restore', 'sm')} Credit note</button>`);
   const stateBadge = d.status === 'posted' ? (d.overdue ? statusBadge('expired', 'Lewat jatuh tempo') : statusBadge(d.payment_state, PAY[d.payment_state])) : statusBadge(d.status, d.status === 'draft' ? 'Draft' : 'Dibatalkan');
   render(el, html`<div class="page">
@@ -750,3 +753,25 @@ export function routes(route, guard) {
   route('/sales/settings', guard(M, settingsPage));
   route('/sales/reports', guard(M, reports));
 }
+
+
+// ------------------------------------------------------- email to customer
+const MAIL_STATUS = { queued: ['Antri', 'blue'], sending: ['Mengirim', 'blue'], retry: ['Dicoba ulang', 'amber'], sent: ['Terkirim', 'green'], failed: ['Gagal', 'red'] };
+async function emailModal(kind, id) {
+  let d;
+  try { d = (await api(`/api/sales/${kind}/${id}/email`)).data; } catch (err) { toastError(err); return; }
+  const m = openModal({ title: 'Kirim ke customer via email', wide: true, body: html`
+    ${d.smtp_ready ? '' : html`<div class="callout amber" style="margin-bottom:12px">${icon('info', 'sm')} Belum ada server SMTP aktif. Tambahkan di Settings Center → SMTP.</div>`}
+    <div class="form-grid"><div class="field"><label>Kepada<span class="req">*</span></label><input class="input" name="to" value="${d.to}" placeholder="email@customer.co.id"></div><div class="field"><label>CC</label><input class="input" name="cc" placeholder="pisahkan dengan koma"></div>
+    <div class="field full"><label>Subjek</label><input class="input" name="subject" value="${d.subject}" maxlength="250"></div>
+    <div class="field full"><label>Pesan</label><textarea class="input" name="message" rows="8">${d.message}</textarea><span class="help">Rincian dokumen (baris, total, syarat${kind === 'invoices' ? ', rekening pembayaran' : ''}) ditambahkan otomatis di bawah pesan. Balasan customer masuk ke email Anda.</span></div></div>
+    ${d.history.length ? html`<div class="section-title" style="margin-top:14px">Riwayat email</div><ul class="list-plain small">${d.history.map((h) => html`<li><span class="grow">${h.to_emails.join(', ')}<br><span class="muted">${fmt.datetime(h.created_at)}${h.last_error && h.status !== 'sent' ? ' · ' + h.last_error : ''}</span></span>${badge(...MAIL_STATUS[h.status])}</li>`)}</ul>` : ''}
+    <div class="callout red hidden" data-err style="margin-top:10px"></div>`,
+  footer: html`<button class="btn" data-close>Batal</button><button class="btn primary" data-ok ${d.smtp_ready && d.sendable ? '' : raw('disabled')}>${icon('send', 'sm')} Kirim</button>` });
+  $('[data-ok]', m.el).addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const v = (n) => $(`[name=${n}]`, m.el).value;
+    try { await api(`/api/sales/${kind}/${id}/email`, { method: 'POST', body: { to: v('to'), cc: v('cc'), subject: v('subject'), message: v('message') } }); m.close(); toast('Email dikirim ke antrian pengiriman'); navigate(location.pathname, { replace: true }); }
+    catch (err) { const b = $('[data-err]', m.el); b.textContent = err.message; b.classList.remove('hidden'); }
+  }));
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-email-doc]'); if (b) emailModal(b.dataset.emailDoc, b.dataset.id); });

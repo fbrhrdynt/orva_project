@@ -100,7 +100,8 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Procurement (suppliers, purchase requisitions with approval, RFQs and offer comparison, purchase orders with value-based approval and revisions, goods receipts via Inventory, service receipts, supplier bills matched to received quantities, debit notes, supplier payments, supplier performance, AP aging, reorder-based requisitions) | Existing |
 | Finance (chart of accounts, journals, automatic and manual double-entry, reversals, bank reconciliation, period lock, P&L, balance sheet, trial balance, general ledger, cash, partner balances) | Existing |
 | Email: platform mailer (SMTP servers from Settings Center, priority failover, outbox with retries, Log Email page); used by Service replies, acknowledgements and resolution notices | Existing |
-| Email for quotations/invoices, inbound email (IMAP) into tickets | Planned |
+| Email for quotations, sales orders and invoices (document in the email, CC, history); inbound helpdesk email over IMAP (replies join tickets, new emails open tickets, loop/duplicate protection) | Existing |
+| PDF attachments, inbound attachments, OAuth mailboxes | Planned |
 | Pricelists, sales returns, multi-currency documents | Planned |
 | Purchase returns, purchase contracts, budget checks | Planned |
 | Budgeting, cost centers, fixed asset depreciation, tax reports (e-Faktur), multi-currency revaluation | Planned |
@@ -115,7 +116,7 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Asset revaluation, partial disposal, asset creation from Procurement bills | Planned |
 | Service / Helpdesk (tickets from CRM customers, SLA per priority, assignment, replies / customer messages / internal notes, resolution & satisfaction, time pushed to the Projects timesheet, CRM timeline, reports) | Existing |
 | Module registry (per-module versions & changelogs, release history, beta/maintenance/disabled, version withdrawal, module generator) | Existing |
-| Service: inbound email & WhatsApp, customer portal, business-hours SLA | Planned |
+| Service: WhatsApp, customer portal, business-hours SLA | Planned |
 | Manufacturing (work centers with cost/hour, BOMs with components, allowance and routing, BOM cost, manufacturing orders with requirements & shortages, work orders with operator timers and shop-floor queue, production through Inventory production operations valued at consumed material cost, labor cost per MO, make-to-order MOs from confirmed sales orders, material requirements) | Existing |
 | Manufacturing: overhead absorption into inventory value, quality checks, subcontracting, capacity scheduling | Planned |
 | Other modules (Quality, Fleet, Marketing, Subscriptions, Documents, Analytics) | Planned |

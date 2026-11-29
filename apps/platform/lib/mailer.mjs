@@ -8,7 +8,7 @@
 // (implicit TLS, STARTTLS, AUTH PLAIN/LOGIN, UTF-8 MIME).
 import net from 'node:net';
 import tls from 'node:tls';
-import { createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { pool } from './db.mjs';
 
 const MAX_ATTEMPTS = 6;
@@ -182,4 +182,13 @@ export async function retryEmail(orgId, id) {
   const r = await pool.query(`UPDATE core.email_outbox SET status = 'retry', next_attempt_at = now(), attempts = LEAST(attempts, $3), updated_at = now() WHERE id = $1 AND organization_id = $2 AND status IN ('failed','retry') RETURNING id`, [id, orgId, MAX_ATTEMPTS - 1]);
   setTimeout(kickOutbox, 50).unref?.();
   return r.rowCount > 0;
+}
+
+/** Encrypt a secret with ORVA_SETTINGS_ENCRYPTION_KEY (same format as Settings Center). */
+export function encryptSecret(plain) {
+  const secret = process.env.ORVA_SETTINGS_ENCRYPTION_KEY;
+  if (!secret || Buffer.from(secret).length < 32) throw Object.assign(new Error('ORVA_SETTINGS_ENCRYPTION_KEY (min. 32 byte) belum dikonfigurasi di server; password tidak dapat disimpan.'), { status: 503 });
+  const iv = randomBytes(12); const c = createCipheriv('aes-256-gcm', Buffer.from(secret).subarray(0, 32), iv);
+  const data = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
+  return [iv.toString('base64'), c.getAuthTag().toString('base64'), data.toString('base64')].join('.');
 }

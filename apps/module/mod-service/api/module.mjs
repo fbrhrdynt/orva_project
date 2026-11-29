@@ -14,7 +14,9 @@ import { audit, publish, nextNumber } from '../../../platform/lib/audit.mjs';
 import { getOrgSetting, saveOrgSetting } from '../../../platform/lib/settings.mjs';
 import { contract as crm } from '../../mod-crm/api/module.mjs';
 import { contract as projects } from '../../mod-projects/api/module.mjs';
-import { enqueueEmail, emailStatuses, emailConfigured, isEmail } from '../../../platform/lib/mailer.mjs';
+import { enqueueEmail, emailStatuses, emailConfigured, isEmail, encryptSecret, decryptSecret, smtpServers } from '../../../platform/lib/mailer.mjs';
+import { pollMailbox } from '../../../platform/lib/imap.mjs';
+import { parseMessage, stripQuoted } from '../../../platform/lib/mime.mjs';
 
 export const key = 'service';
 const M = key;
@@ -32,7 +34,9 @@ async function settings(orgId, db = pool) {
   const sla = {};
   for (const p of PRIORITIES) sla[p] = { response: Number(st.sla?.[p]?.response) || DEFAULT_SLA[p].response, resolution: Number(st.sla?.[p]?.resolution) || DEFAULT_SLA[p].resolution };
   const email = { enabled: st.email?.enabled !== false, send_ack: st.email?.send_ack !== false, send_resolved: st.email?.send_resolved !== false, reply_to: st.email?.reply_to || '', signature: st.email?.signature || '' };
-  return { sla, service_project_id: st.service_project_id || null, email };
+  const ib = st.inbound || {};
+  const inbound = { enabled: ib.enabled === true, host: ib.host || '', port: Number(ib.port) || 993, encryption: ib.encryption === 'none' ? 'none' : 'ssl', username: ib.username || '', mailbox: ib.mailbox || 'INBOX', password_cipher: ib.password_cipher || '', create_tickets: ib.create_tickets !== false };
+  return { sla, service_project_id: st.service_project_id || null, email, inbound };
 }
 
 // ------------------------------------------------------------------ email
@@ -334,7 +338,9 @@ async function getSettings(req) {
   const [cfg, cats, ag] = await Promise.all([settings(s.organization.id), pool.query(`SELECT * FROM service.categories WHERE organization_id = $1 ORDER BY active DESC, name`, [s.organization.id]), agents(pool, s.organization.id)]);
   let projectsList = [];
   try { projectsList = await projects.loggableProjects(s); } catch { projectsList = []; }
-  return { data: { ...cfg, categories: cats.rows, agents: ag, projects: projectsList, can_edit: can(s, M, 'approve'), smtp_ready: await emailConfigured(s.organization.id) } };
+  const { password_cipher: pw, ...inbound } = cfg.inbound;
+  const status = (await pool.query(`SELECT * FROM service.inbound_status WHERE organization_id = $1`, [s.organization.id])).rows[0] || null;
+  return { data: { ...cfg, inbound: { ...inbound, has_password: !!pw, status }, categories: cats.rows, agents: ag, projects: projectsList, can_edit: can(s, M, 'approve'), smtp_ready: await emailConfigured(s.organization.id) } };
 }
 async function putSettings(req) {
   const s = await requirePermission(req, M, 'approve');
@@ -354,7 +360,16 @@ async function putSettings(req) {
   const e = b.email || {};
   const email = { enabled: e.enabled !== false, send_ack: e.send_ack !== false, send_resolved: e.send_resolved !== false, reply_to: text(e.reply_to, { label: 'Alamat balasan', max: 254 }), signature: text(e.signature, { label: 'Tanda tangan', max: 1000 }) };
   if (email.reply_to && !isEmail(email.reply_to)) fail(422, 'Alamat balasan (Reply-To) tidak valid.');
-  await saveOrgSetting(s.organization.id, 'service', { sla, service_project_id: projectId, email }, s.user.id);
+  const cur = (await settings(s.organization.id)).inbound;
+  const ib = b.inbound || {};
+  const inbound = {
+    enabled: ib.enabled === true, host: text(ib.host ?? cur.host, { label: 'Host IMAP', max: 255 }), port: Number.parseInt(ib.port ?? cur.port, 10) || 993,
+    encryption: ib.encryption ? (ib.encryption === 'none' ? 'none' : 'ssl') : cur.encryption, username: text(ib.username ?? cur.username, { label: 'User IMAP', max: 254 }), mailbox: text(ib.mailbox ?? cur.mailbox, { label: 'Folder', max: 120 }) || 'INBOX',
+    password_cipher: ib.password ? encryptSecret(String(ib.password).slice(0, 2048)) : cur.password_cipher, create_tickets: ib.create_tickets === undefined ? cur.create_tickets : ib.create_tickets !== false,
+  };
+  if (inbound.port < 1 || inbound.port > 65535) fail(422, 'Port IMAP tidak valid.');
+  if (inbound.enabled && (!inbound.host || !inbound.username || !inbound.password_cipher)) fail(422, 'Lengkapi host, user dan password IMAP untuk mengaktifkan email masuk.');
+  await saveOrgSetting(s.organization.id, 'service', { sla, service_project_id: projectId, email, inbound }, s.user.id);
   await audit(null, s, { action: 'UPDATE', resourceType: 'service.settings', summary: 'Updated service SLA settings', moduleKey: M });
   return { data: { ok: true } };
 }
@@ -369,6 +384,104 @@ async function saveCategory(req, url, { id }) {
   }
   const r = await pool.query(`INSERT INTO service.categories(organization_id, name) VALUES ($1,$2) RETURNING id`, [s.organization.id, name]);
   return { status: 201, body: { data: { id: r.rows[0].id } } };
+}
+
+// ----------------------------------------------------------- inbound email
+const systemSession = (orgId) => ({ organization: { id: orgId }, user: { id: null, full_name: 'Tim Support' }, isOrgAdmin: true });
+const TICKET_REF = /\[(TCK\/\d{4}\/\d+)\]/;
+
+/** Import one raw email into the helpdesk. Returns 'reply' | 'ticket' | 'skipped:<why>'. */
+export async function processInbound(client, orgId, raw) {
+  const s = systemSession(orgId);
+  const m = parseMessage(raw);
+  const cfg = await settings(orgId, client);
+  if (!isEmail(m.from.email)) return 'skipped:pengirim tidak valid';
+  if (m.autoSubmitted) return 'skipped:auto-reply';
+  // Loop guard: never import mail sent by our own SMTP senders / support mailbox.
+  const own = new Set([cfg.email.reply_to, cfg.inbound.username, ...(await smtpServers(orgId, client)).map((x) => x.from_email)].filter(Boolean).map((x) => x.toLowerCase()));
+  if (own.has(m.from.email)) return 'skipped:email sendiri';
+  const extId = (m.messageId || `<${Buffer.from(raw.slice(0, 2000)).toString('base64').slice(0, 60)}@orva-import>`).slice(0, 250);
+  const dup = await client.query(`SELECT 1 FROM service.messages WHERE external_id = $1 UNION ALL SELECT 1 FROM service.tickets WHERE organization_id = $2 AND email_message_id = $1`, [extId, orgId]);
+  if (dup.rowCount) return 'skipped:sudah diimpor';
+  const body = (stripQuoted(m.text) || m.text || '').slice(0, 20000) + (m.attachments.length ? `\n\n[${m.attachments.length} lampiran tidak diimpor: ${m.attachments.map((a) => a.filename || a.type).join(', ')}]` : '');
+
+  let t = null;
+  const ref = m.subject.match(TICKET_REF);
+  if (ref) t = (await client.query(`SELECT * FROM service.tickets WHERE organization_id = $1 AND number = $2 FOR UPDATE`, [orgId, ref[1]])).rows[0];
+  if (!t) {
+    const ids = `${m.inReplyTo} ${m.references}`.match(/<ticket-([0-9a-f-]{36})@orva>/i);
+    if (ids) t = (await client.query(`SELECT * FROM service.tickets WHERE organization_id = $1 AND id = $2 FOR UPDATE`, [orgId, ids[1]])).rows[0];
+  }
+  if (t && !['closed', 'cancelled'].includes(t.status)) {
+    await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id, external_id, email_to) VALUES ($1,'customer',$2,NULL,$3,$4)`, [t.id, body || '(email kosong)', extId, m.from.email]);
+    const status = t.status === 'resolved' || t.status === 'pending' ? (t.assignee_id ? 'open' : 'new') : t.status;
+    await client.query(`UPDATE service.tickets SET status = $2::varchar, resolved_at = CASE WHEN $2::varchar = 'resolved' THEN resolved_at ELSE NULL END, updated_at = now() WHERE id = $1`, [t.id, status]);
+    await logEvent(client, s, t.id, 'email_in', `Email pelanggan diterima dari ${m.from.email}${t.status === 'resolved' ? '; tiket dibuka kembali' : ''}`);
+    if (t.assignee_id) await client.query(`INSERT INTO core.notifications(organization_id, user_id, module_key, title, body, link) VALUES ($1,$2,'service',$3,$4,$5)`, [orgId, t.assignee_id, `Balasan email: ${t.number}`, body.slice(0, 200), ticketLink(t.id)]);
+    return 'reply';
+  }
+  if (!cfg.inbound.create_tickets) return 'skipped:pembuatan tiket dari email dinonaktifkan';
+  // New ticket (also for replies to closed tickets).
+  await ensureDefaults(client, orgId);
+  const customers = await crm.searchCustomers(orgId, m.from.email, 5);
+  const c = customers.find((x) => (x.email || '').toLowerCase() === m.from.email) || null;
+  const now = new Date();
+  const number = await nextNumber(client, orgId, 'service.ticket', { prefix: 'TCK' });
+  const subject = (m.subject.replace(TICKET_REF, '').replace(/^\s*((re|fw|fwd|aw|bls)\s*:\s*)+/i, '').trim() || '(tanpa subjek)').slice(0, 250);
+  const nt = (await client.query(
+    `INSERT INTO service.tickets(organization_id, number, subject, description, customer_id, customer_name, contact_name, contact_email, channel, priority, status, response_due, resolution_due, email_message_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'email','normal','new',$9,$10,$11) RETURNING *`,
+    [orgId, number, subject, body, c?.id || null, c?.name || '', m.from.name || '', m.from.email, addHours(now, cfg.sla.normal.response), addHours(now, cfg.sla.normal.resolution), extId])).rows[0];
+  await logEvent(client, s, nt.id, 'created', `Tiket ${number} dibuat dari email ${m.from.email}${t ? ` (balasan untuk tiket tertutup ${t.number})` : ''}`);
+  if (cfg.email.send_ack && (await emailReady(client, s, nt, cfg)).ok) {
+    const ackBody = `Terima kasih, email Anda sudah kami terima dengan nomor ${number}.\n\nPerihal: ${subject}\nTarget respons kami: ${cfg.sla.normal.response} jam.`;
+    const emailId = await queueTicketEmail(client, s, nt, cfg, { kind: 'ack', body: ackBody });
+    await client.query(`INSERT INTO service.messages(ticket_id, kind, body, author_id, email_id, email_to) VALUES ($1,'system',$2,NULL,$3,$4)`, [nt.id, `Email konfirmasi tiket dikirim ke pelanggan.\n\n${ackBody}`, emailId, nt.contact_email]);
+  }
+  await publish(client, s, 'service.ticket.created', eventPayload(nt, { status_label: 'dibuat dari email' }));
+  return 'ticket';
+}
+
+/** Poll one organization's support mailbox. */
+export async function checkMailbox(orgId) {
+  const cfg = (await settings(orgId)).inbound;
+  const stats = { fetched: 0, reply: 0, ticket: 0, skipped: 0, errors: [] };
+  try {
+    if (!cfg.host || !cfg.username || !cfg.password_cipher) throw new Error('Mailbox IMAP belum lengkap.');
+    const r = await pollMailbox({ host: cfg.host, port: cfg.port, encryption: cfg.encryption, username: cfg.username, password: decryptSecret(cfg.password_cipher), mailbox: cfg.mailbox }, async (raw) => {
+      const outcome = await tx((client) => processInbound(client, orgId, raw));
+      if (outcome === 'reply' || outcome === 'ticket') stats[outcome]++; else stats.skipped++;
+    });
+    stats.fetched = r.fetched; stats.errors = r.errors;
+    await pool.query(`INSERT INTO service.inbound_status(organization_id, last_checked_at, last_success_at, last_error, fetched_total, tickets_created, replies_added) VALUES ($1, now(), now(), $2, $3, $4, $5)
+                      ON CONFLICT (organization_id) DO UPDATE SET last_checked_at = now(), last_success_at = now(), last_error = EXCLUDED.last_error, fetched_total = service.inbound_status.fetched_total + EXCLUDED.fetched_total,
+                        tickets_created = service.inbound_status.tickets_created + EXCLUDED.tickets_created, replies_added = service.inbound_status.replies_added + EXCLUDED.replies_added`,
+    [orgId, stats.errors.join('; ').slice(0, 500), stats.fetched, stats.ticket, stats.reply]);
+  } catch (e) {
+    stats.errors.push(e.message);
+    await pool.query(`INSERT INTO service.inbound_status(organization_id, last_checked_at, last_error) VALUES ($1, now(), $2) ON CONFLICT (organization_id) DO UPDATE SET last_checked_at = now(), last_error = EXCLUDED.last_error`, [orgId, String(e.message).slice(0, 500)]);
+  }
+  return stats;
+}
+
+async function checkNow(req) {
+  const s = await requirePermission(req, M, 'approve');
+  return { data: await checkMailbox(s.organization.id) };
+}
+
+let polling = false;
+async function pollAll() {
+  if (polling) return; polling = true;
+  try {
+    const { rows } = await pool.query(
+      `SELECT s.organization_id FROM core.organization_settings s JOIN core.organization_modules om ON om.organization_id = s.organization_id AND om.module_key = 'service' AND om.enabled
+        JOIN core.modules m ON m.module_key = 'service' AND m.status IN ('available','beta')
+       WHERE s.setting_key = 'service' AND s.setting_value->'inbound'->>'enabled' = 'true'`);
+    for (const r of rows) await checkMailbox(r.organization_id);
+  } catch (e) { console.error('ORVA service inbound poll:', e.message); } finally { polling = false; }
+}
+export function startInboundPolling(intervalMs = Number(process.env.ORVA_INBOUND_POLL_MS) || 60000) {
+  setInterval(pollAll, intervalMs).unref();
 }
 
 // ---------------------------------------------------------------- reports
@@ -417,6 +530,7 @@ const match = createRouter('/api/service', [
   ['GET', '/overview', overview],
   ['GET', '/customers', lookupCustomers],
   ['GET', '/settings', getSettings],
+  ['POST', '/inbound/check', checkNow],
   ['PUT', '/settings', putSettings],
   ['POST', '/categories', (req, url) => saveCategory(req, url, {})],
   ['PUT', '/categories/:id', saveCategory],
@@ -457,3 +571,6 @@ export const contract = {
     return { open: Number(rows[0].open), total: Number(rows[0].total) };
   },
 };
+
+/** Background jobs started by the web server. */
+export function startBackground() { startInboundPolling(); }

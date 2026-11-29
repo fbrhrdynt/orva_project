@@ -141,6 +141,7 @@ try {
   process.exit(1);
 }
 startOutboxWorker();
+for (const m of implementedModules) m.startBackground?.();
 server.on('error', (error) => { console.error('ORVA web server error:', error); process.exit(1); });
 server.listen(port, host, () => console.log(`ORVA web (${implementedModules.map((m) => `${m.key}@${m.manifest.version}`).join(', ')}) listening on ${host}:${port}`));
 
