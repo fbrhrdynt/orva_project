@@ -812,3 +812,5 @@ export const contract = {
     return { leave: leave.rows, holidays: holidays.rows };
   },
 };
+
+export { analytics } from './analytics.mjs';

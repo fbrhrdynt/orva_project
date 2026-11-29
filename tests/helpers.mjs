@@ -62,7 +62,7 @@ export async function createFixture() {
     orgs[name] = rows[0].id;
     await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'crm', true), ($1, 'sales', true)`, [orgs[name]]);
     // Org B also runs Inventory (integrated flow); org A tests Sales on its own.
-    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true), ($1, 'service', true), ($1, 'manufacturing', true), ($1, 'quality', true)`, [orgs[name]]);
+    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true), ($1, 'service', true), ($1, 'manufacturing', true), ($1, 'quality', true), ($1, 'analytics', true)`, [orgs[name]]);
     // Minimal CRM configuration so the pipeline has stages and lost reasons.
     await pool.query(
       `INSERT INTO crm.records(organization_id, record_type, data) VALUES
@@ -80,7 +80,7 @@ export async function createFixture() {
   };
   await mk('adminA', orgs.A, 'admin', []);
   await mk('memberA', orgs.A, 'member', ['crm', 'sales']);
-  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets', 'service', 'manufacturing', 'quality']);
+  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets', 'service', 'manufacturing', 'quality', 'analytics']);
   await mk('devB', orgs.B, 'member', ['projects']);
   await mk('crmOnlyA', orgs.A, 'member', ['crm']);
   await mk('adminB', orgs.B, 'admin', []);

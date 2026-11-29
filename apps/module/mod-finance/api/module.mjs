@@ -441,3 +441,5 @@ export function init() {
 }
 
 export { assertOpenPeriod };
+
+export { analytics } from './analytics.mjs';

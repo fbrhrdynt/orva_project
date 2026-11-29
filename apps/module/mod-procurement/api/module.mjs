@@ -112,3 +112,5 @@ export async function search(session, q) {
 export function init() {
   subscribe('inventory.receipt.done', d.applyInventoryReceipt);
 }
+
+export { analytics } from './analytics.mjs';

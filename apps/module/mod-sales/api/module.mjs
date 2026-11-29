@@ -171,3 +171,5 @@ export async function search(session, q) {
 export function init() {
   subscribe('inventory.delivery.done', doc.applyInventoryDelivery);
 }
+
+export { analytics } from './analytics.mjs';

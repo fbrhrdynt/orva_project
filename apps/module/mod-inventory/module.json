@@ -11,8 +11,16 @@
     "sales"
   ],
   "entry": "api/module.mjs",
-  "version": "0.2.0.0",
+  "version": "0.2.1.0",
   "changelog": [
+    {
+      "version": "0.2.1.0",
+      "date": "2026-11-29",
+      "notes": [
+        "--improve",
+        "Kontrak analytics untuk Dashboard Eksekutif (tren bulanan, KPI & peringkat)."
+      ]
+    },
     {
       "version": "0.2.0.0",
       "date": "2026-11-29",

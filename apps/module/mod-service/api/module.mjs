@@ -574,3 +574,5 @@ export const contract = {
 
 /** Background jobs started by the web server. */
 export function startBackground() { startInboundPolling(); }
+
+export { analytics } from './analytics.mjs';

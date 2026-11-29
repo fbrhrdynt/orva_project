@@ -473,3 +473,5 @@ async function enabledFor(db, orgId) {
 }
 
 export { round4 };
+
+export { analytics } from './analytics.mjs';

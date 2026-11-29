@@ -337,3 +337,71 @@ export function tabs(items, active) {
 }
 
 export { qs };
+
+// ------------------------------------------------------------ trend chart
+// Validated categorical order (ORVA blue, orange, teal): light surface, CVD-safe.
+export const CHART_COLORS = ['#4263D6', '#D0632A', '#0E8C7E'];
+const niceStep = (span) => { const raw = span / 4; const mag = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= raw) || raw; };
+
+/**
+ * Monthly trend chart (SVG): grouped columns (<=24px, rounded data-end,
+ * zero baseline, negatives grow down) or a 2px line. Hover shows a tooltip;
+ * a legend appears for 2+ series; the same data is available as a table.
+ * rows: [{ label, <seriesKey>: number }], series: [{ key, label }]
+ */
+export function trendChart(rows, series, { kind = 'column', format = (v) => fmt.number(v), label = (r) => r.label, height = 220 } = {}) {
+  if (!rows.length) return html`<p class="muted small">Belum ada data.</p>`;
+  const W = 640; const H = height; const pad = { l: 64, r: 12, t: 12, b: 28 };
+  const vals = rows.flatMap((r) => series.map((s) => Number(r[s.key]) || 0));
+  let lo = Math.min(0, ...vals); let hi = Math.max(0, ...vals);
+  if (hi === lo) hi = lo + 1;
+  const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+  const band = (W - pad.l - pad.r) / rows.length;
+  const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  const colW = Math.min(24, Math.max(4, (band - 8) / series.length - 2));
+  const groupW = colW * series.length + 2 * (series.length - 1);
+  const col = (r, i) => series.map((s, j) => {
+    const v = Number(r[s.key]) || 0; if (!v) return '';
+    const x = pad.l + band * i + (band - groupW) / 2 + j * (colW + 2);
+    const y0 = y(0); const y1 = y(v); const top = Math.min(y0, y1); const h = Math.max(1, Math.abs(y1 - y0));
+    const rr = Math.min(4, h, colW / 2);
+    // Rounded at the data end only (top for positives, bottom for negatives).
+    const d = v >= 0
+      ? `M${x},${y0} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + colW - rr} Q${x + colW},${top} ${x + colW},${top + rr} V${y0} Z`
+      : `M${x},${y0} V${top + h - rr} Q${x},${top + h} ${x + rr},${top + h} H${x + colW - rr} Q${x + colW},${top + h} ${x + colW},${top + h - rr} V${y0} Z`;
+    return `<path d="${d}" fill="${CHART_COLORS[j % 3]}"/>`;
+  }).join('');
+  const line = series.map((s, j) => {
+    const pts = rows.map((r, i) => `${pad.l + band * i + band / 2},${y(Number(r[s.key]) || 0)}`);
+    return `<polyline points="${pts.join(' ')}" fill="none" stroke="${CHART_COLORS[j % 3]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+      + `<circle cx="${pad.l + band * (rows.length - 1) + band / 2}" cy="${y(Number(rows.at(-1)[s.key]) || 0)}" r="4" fill="${CHART_COLORS[j % 3]}" stroke="#fff" stroke-width="2"/>`;
+  }).join('');
+  const every = Math.ceil(rows.length / 12);
+  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block" role="img" aria-label="Grafik">
+    ${ticks.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 0 ? '#9aa3b5' : '#e8ebf1'}" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}
+    ${kind === 'line' ? line : rows.map(col).join('')}
+    ${rows.map((r, i) => `<rect x="${pad.l + band * i}" y="${pad.t}" width="${band}" height="${H - pad.t - pad.b}" fill="transparent" data-tip="${i}"/>`).join('')}
+  </svg>`;
+  const tipData = rows.map((r) => ({ t: label(r), v: series.map((s) => [s.label, format(Number(r[s.key]) || 0), CHART_COLORS[series.indexOf(s) % 3]]) }));
+  return html`<div class="tchart" data-tips="${JSON.stringify(tipData)}">
+    <div class="tchart-plot"><div class="tchart-y">${ticks.slice().reverse().map((t) => html`<span style="top:${(y(t) / H) * 100}%">${format(t)}</span>`)}</div>${raw(svg)}<div class="tchart-tip hidden"></div></div>
+    <div class="tchart-x">${rows.map((r, i) => html`<span style="left:${((pad.l + band * i + band / 2) / W) * 100}%">${i % every === 0 ? label(r) : ''}</span>`)}</div>
+    ${series.length > 1 ? html`<div class="legend" style="margin-top:6px">${series.map((s, j) => html`<span><i style="background:${CHART_COLORS[j % 3]}"></i>${s.label}</span>`)}</div>` : ''}
+    <details class="tchart-table"><summary class="small muted">Lihat tabel</summary><table class="data"><thead><tr><th>Periode</th>${series.map((s) => html`<th class="num">${s.label}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr><td>${label(r)}</td>${series.map((s) => html`<td class="num">${format(Number(r[s.key]) || 0)}</td>`)}</tr>`)}</tbody></table></details></div>`;
+}
+
+// One delegated hover handler for every trend chart.
+if (typeof document !== 'undefined' && !window.__orvaChartTips) {
+  window.__orvaChartTips = true;
+  document.addEventListener('mousemove', (e) => {
+    const box = e.target.closest?.('.tchart');
+    document.querySelectorAll('.tchart-tip:not(.hidden)').forEach((t) => { if (!box || !box.contains(t)) t.classList.add('hidden'); });
+    const hit = e.target.closest?.('[data-tip]'); if (!box || !hit) { box?.querySelector('.tchart-tip')?.classList.add('hidden'); return; }
+    const tips = JSON.parse(box.dataset.tips); const d = tips[Number(hit.dataset.tip)]; const tip = box.querySelector('.tchart-tip');
+    tip.innerHTML = `<b>${esc(d.t)}</b>${d.v.map(([l, v, c]) => `<div><i style="background:${c}"></i>${esc(l)}: <b>${esc(v)}</b></div>`).join('')}`;
+    const plot = box.querySelector('.tchart-plot').getBoundingClientRect();
+    tip.style.left = `${Math.min(e.clientX - plot.left + 12, plot.width - 180)}px`; tip.style.top = `${Math.max(0, e.clientY - plot.top - 10)}px`;
+    tip.classList.remove('hidden');
+  });
+}

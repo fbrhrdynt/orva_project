@@ -412,3 +412,5 @@ export function init() {
     }
   });
 }
+
+export { analytics } from './analytics.mjs';

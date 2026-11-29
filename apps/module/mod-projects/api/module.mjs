@@ -1014,3 +1014,5 @@ export function init() {
 }
 
 export { isUuid };
+
+export { analytics } from './analytics.mjs';

@@ -300,3 +300,5 @@ export function init() {
     await checksFor(client, session, 'production', [{ product_id: p.product_id, quantity: p.quantity }], { source_module: 'manufacturing', source_reference: p.number, source_id: p.order_id, source_link: p.link || '' });
   });
 }
+
+export { analytics } from './analytics.mjs';

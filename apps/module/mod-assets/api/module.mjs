@@ -469,3 +469,5 @@ export async function search(session, q) {
   const { rows } = await pool.query(`SELECT id, code, name, location, custodian_name FROM assets.assets WHERE organization_id = $1 AND (name ILIKE '%' || $2 || '%' OR code ILIKE '%' || $2 || '%' OR serial_number ILIKE '%' || $2 || '%') ORDER BY code LIMIT 6`, [session.organization.id, q]);
   return rows.map((r) => ({ module_key: key, type: 'Aset', label: `${r.code} · ${r.name}`, hint: [r.location, r.custodian_name].filter(Boolean).join(' · '), link: `/fixed-assets/${r.id}` }));
 }
+
+export { analytics } from './analytics.mjs';

@@ -1,0 +1,24 @@
+{
+  "key": "analytics",
+  "name": "Analytics",
+  "description": "Dashboard eksekutif lintas modul: tren bulanan, KPI & peringkat",
+  "route": "/analytics",
+  "category": "platform",
+  "icon": "chart",
+  "color": "blue",
+  "order": 5,
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Dashboard eksekutif lintas modul: penjualan, pembelian, keuangan (laba rugi, kas), persediaan, produksi, mutu, SDM, proyek, layanan pelanggan dan aset.",
+        "Periode 12 bulan terakhir, tahun berjalan, tahun lalu atau rentang bebas; hanya modul yang dapat diakses pengguna yang ditampilkan.",
+        "Grafik bulanan dengan tooltip dan tampilan tabel, peringkat teratas, export CSV."
+      ]
+    }
+  ]
+}

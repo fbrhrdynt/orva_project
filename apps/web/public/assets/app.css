@@ -376,3 +376,16 @@ a.app-tile:hover { border-color: var(--blue-100); box-shadow: var(--shadow); tra
   .app { display: block; height: auto; } .main { overflow: visible; }
   .print-doc { padding: 0; max-width: none; }
 }
+
+/* --------------------------------------------------------- trend chart */
+.tchart-plot { position: relative; }
+.tchart-y { position: absolute; left: 0; top: 0; bottom: 0; width: 60px; pointer-events: none; }
+.tchart-y span { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tchart-x { position: relative; height: 18px; margin-top: -24px; pointer-events: none; }
+.tchart-x span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tchart-tip { position: absolute; z-index: 5; min-width: 150px; padding: 8px 10px; background: #1A2334; color: #fff; border-radius: 8px; font-size: 12px; pointer-events: none; box-shadow: var(--shadow-md, 0 6px 18px rgba(0,0,0,.18)); }
+.tchart-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.tchart-tip div { margin-top: 3px; }
+.tchart-table { margin-top: 8px; }
+.tchart-table summary { cursor: pointer; }
+.tchart-table table { margin-top: 6px; }

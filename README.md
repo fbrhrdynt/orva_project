@@ -31,6 +31,7 @@ apps/
     mod-service/       Service / Helpdesk: api/, migrations/
     mod-manufacturing/ Manufacturing: api/, migrations/
     mod-quality/       Quality Management: api/, migrations/
+    mod-analytics/     Analytics (no own tables; reads analytics contracts)
     mod-assets/        Asset Management: api/, migrations/ (UI at /fixed-assets; /assets is static files)
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
@@ -122,5 +123,6 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Manufacturing: overhead absorption into inventory value, quality checks, subcontracting, capacity scheduling | Planned |
 | Quality Management (control points per product or all products: pass/fail, measurement with limits, checklist; checks created from goods receipts and production or by hand; failed checks raise NCRs with root cause, corrective and preventive action; pass rates per product and supplier) | Existing |
 | Quality: quarantine stock, supplier ratings in Procurement, SPC charts | Planned |
-| Other modules (Analytics, Fleet, Marketing, Subscriptions, Documents) | Planned |
+| Analytics (executive dashboard across modules through each module's analytics contract: finance P&L and cash, sales, purchases, inventory, production, quality, HR, projects, service, assets; periods, trend charts with tooltips and table view, top lists, CSV export) | Existing |
+| Other modules (Fleet, Marketing, Subscriptions, Documents) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |
