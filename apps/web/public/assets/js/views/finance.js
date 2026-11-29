@@ -2,7 +2,7 @@
 // bank reconciliation and period closing.
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, timeline, emptyState, errorState, loadingBlock } from '../components.js';
-import { registerNav, can, state } from '../shell.js';
+import { registerNav, can, state, actionAllowed } from '../shell.js';
 
 const M = 'finance';
 const crumbs = (...rest) => [{ label: 'Finance', href: '/finance' }, ...rest];
@@ -182,8 +182,8 @@ export async function entry(el, id) {
   let d;
   try { d = (await api(`/api/finance/entries/${id}`)).data; } catch (e) { render(el, html`<div class="page">${errorState(e.message, false)}</div>`); return; }
   const A = [];
-  if (d.status === 'draft' && can(M, 'update')) A.push(html`<a class="btn" href="/finance/entries/${id}/edit">${icon('edit', 'sm')} Ubah</a><button class="btn" data-a="cancel">Batalkan</button><button class="btn primary" data-a="post">${icon('check', 'sm')} Posting</button>`);
-  if (d.status === 'posted' && !d.reversed_by && !d.source_module && !d.reversal_of && can(M, 'approve')) A.push(html`<button class="btn" data-a="reverse">${icon('restore', 'sm')} Balik jurnal</button>`);
+  if (d.status === 'draft' && can(M, 'update')) A.push(html`<a class="btn" href="/finance/entries/${id}/edit">${icon('edit', 'sm')} Ubah</a><button class="btn" data-a="cancel">Batalkan</button>${actionAllowed('finance.entries.post') ? html`<button class="btn primary" data-a="post">${icon('check', 'sm')} Posting</button>` : ''}`);
+  if (d.status === 'posted' && !d.reversed_by && !d.source_module && !d.reversal_of && can(M, 'approve') && actionAllowed('finance.entries.reverse')) A.push(html`<button class="btn" data-a="reverse">${icon('restore', 'sm')} Balik jurnal</button>`);
   A.push(html`<button class="btn" data-print>${icon('printer', 'sm')} Cetak</button>`);
   const td = d.lines.reduce((a, l) => a + Number(l.debit), 0); const tc = d.lines.reduce((a, l) => a + Number(l.credit), 0);
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Jurnal', href: '/finance/entries' }, { label: d.number || 'Draft' }), title: d.number || 'Jurnal draft', description: `${d.journal_name} · ${fmt.date(d.entry_date)}${d.reference ? ' · ' + d.reference : ''}`, actions: html`${A}` })}
@@ -322,7 +322,7 @@ export async function reconcilePage(el) {
     if (!accountId) { render($('[data-body]', el), html`<div class="card">${emptyState({ title: 'Belum ada akun yang dapat direkonsiliasi' })}</div>`); return; }
     const d = (await api(`/api/finance/reconcile/${accountId}?show=${show}`)).data; const c = d.currency;
     render($('[data-body]', el), html`<div class="grid g-3" style="margin-bottom:16px">${kpiCard({ label: 'Saldo buku', value: money(d.book_balance, c) })}${kpiCard({ label: 'Sudah cocok dengan rekening koran', value: money(d.reconciled_balance, c), tone: 'good' })}${kpiCard({ label: 'Belum dicocokkan', value: money(d.book_balance - d.reconciled_balance, c), tone: Math.abs(d.book_balance - d.reconciled_balance) > 0.005 ? 'warning' : '' })}</div>
-      <div class="card"><div class="toolbar"><input class="input sm" data-ref placeholder="Referensi rekening koran (mis. RK Nov 2026)" style="max-width:300px">${can(M, 'update') ? html`<button class="btn sm primary" data-on>${icon('check', 'sm')} Tandai cocok</button><button class="btn sm" data-off>Batalkan cocok</button>` : ''}<span class="muted small" data-sel></span></div>
+      <div class="card"><div class="toolbar"><input class="input sm" data-ref placeholder="Referensi rekening koran (mis. RK Nov 2026)" style="max-width:300px">${can(M, 'update') && actionAllowed('finance.reconcile') ? html`<button class="btn sm primary" data-on>${icon('check', 'sm')} Tandai cocok</button><button class="btn sm" data-off>Batalkan cocok</button>` : ''}<span class="muted small" data-sel></span></div>
       <div class="table-wrap"><table class="data"><thead><tr><th style="width:36px"><input type="checkbox" data-all aria-label="Pilih semua"></th><th>Tanggal</th><th>Jurnal</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th>Status</th></tr></thead>
       <tbody>${d.lines.length ? d.lines.map((l) => html`<tr><td><input type="checkbox" data-line="${l.id}"></td><td class="nowrap">${fmt.date(l.entry_date)}</td><td><a href="/finance/entries/${l.entry_id}">${l.number}</a></td><td>${l.description || l.reference}<div class="secondary-text">${l.partner_name || ''}</div></td>
         <td class="num">${Number(l.debit) ? money(l.debit, c) : ''}</td><td class="num">${Number(l.credit) ? money(l.credit, c) : ''}</td><td>${l.reconciled_at ? badge(l.statement_ref || 'Cocok', 'green') : badge('Belum', 'amber')}</td></tr>`) : html`<tr><td colspan="7">${emptyState({ icon: 'checkCircle', title: 'Semua mutasi sudah dicocokkan' })}</td></tr>`}</tbody></table></div></div>`);

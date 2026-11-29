@@ -9,7 +9,7 @@
   "order": 50,
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.3.2.0",
+  "version": "0.3.2.1",
   "access": {
     "actions": [
       {
@@ -39,6 +39,14 @@
     ]
   },
   "changelog": [
+    {
+      "version": "0.3.2.1",
+      "date": "2026-11-29",
+      "notes": [
+        "--fix",
+        "Tombol aksi yang diblokir role dan kolom data sensitif yang disembunyikan tidak lagi ditampilkan."
+      ]
+    },
     {
       "version": "0.3.2.0",
       "date": "2026-11-29",

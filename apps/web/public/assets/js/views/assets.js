@@ -3,7 +3,7 @@
 // maintenance planner, categories and printable asset labels.
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, setQuery, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, bindLookups, lookupFetcher, timeline, barList, emptyState, errorState, loadingBlock, tabs } from '../components.js';
-import { registerNav, can, state } from '../shell.js';
+import { registerNav, can, state, actionAllowed } from '../shell.js';
 
 const M = 'assets';
 const crumbs = (...rest) => [{ label: 'Assets', href: '/fixed-assets' }, ...rest];
@@ -123,7 +123,7 @@ export async function asset(el, id) {
   A.push(html`<a class="btn" href="/fixed-assets/${id}/label" target="_blank">${icon('printer', 'sm')} Label</a>`);
   if (a.status === 'draft' && can(M, 'delete')) A.push(html`<button class="btn ghost" data-act="delete">Hapus draft</button>`);
   if (a.status === 'draft' && a.can_approve) A.push(html`<button class="btn primary" data-act="confirm">${icon('check', 'sm')} Konfirmasi</button>`);
-  if (['running', 'fully_depreciated'].includes(a.status) && a.can_approve) A.push(html`<button class="btn" data-dispose>${icon('logout', 'sm')} Lepas aset</button>`);
+  if (['running', 'fully_depreciated'].includes(a.status) && a.can_approve && actionAllowed('assets.assets.dispose')) A.push(html`<button class="btn" data-dispose>${icon('logout', 'sm')} Lepas aset</button>`);
   const posted = a.schedule.filter((l) => l.posted_at).length;
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Daftar Aset', href: '/fixed-assets/list' }, { label: a.code }), title: a.name, description: `${a.code} · ${a.category_name}${a.location ? ' · ' + a.location : ''}${a.custodian_name ? ' · dipegang ' + a.custodian_name : ''}`, actions: html`${badge(...STATUS[a.status])}${A}` })}
     ${a.status === 'draft' ? html`<div class="callout" style="margin-bottom:14px">${icon('info', 'sm')} Draft: periksa jadwal penyusutan lalu konfirmasi. Konfirmasi mencatat perolehan di Finance (${POSTING[a.acquisition_posting]}) dan mengunci nilai aset.</div>` : ''}
@@ -215,7 +215,7 @@ export async function depreciation(el) {
   const money = (v) => fmt.money(v, d.currency);
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Penyusutan' }), title: 'Penyusutan Aset', description: 'Posting penyusutan bulanan ke Finance: satu jurnal per bulan (Beban Penyusutan / Akumulasi Penyusutan).' })}
     <div class="card" style="margin-bottom:14px"><div class="toolbar" style="border:0"><label class="row small">Posting sampai bulan <input class="input sm" type="month" data-up value="${upTo}" max="${ym(today())}" style="width:auto"></label><span class="grow"></span>
-      <b>${money(d.total)}</b>${d.pending.length && can(M, 'approve') ? html`<button class="btn primary" data-run>${icon('check', 'sm')} Posting penyusutan</button>` : ''}</div></div>
+      <b>${money(d.total)}</b>${d.pending.length && can(M, 'approve') && actionAllowed('assets.depreciation.run') ? html`<button class="btn primary" data-run>${icon('check', 'sm')} Posting penyusutan</button>` : ''}</div></div>
     <div class="grid g-main"><div class="card"><div class="card-head"><h3>Belum diposting s.d. ${fmt.month(upTo)}</h3></div>${d.pending.length ? html`<div class="table-wrap"><table class="data"><thead><tr><th>Aset</th><th>Periode</th><th class="num">Bulan</th><th class="num">Jumlah</th></tr></thead><tbody>
       ${d.pending.map((r) => html`<tr class="clickable" data-href="/fixed-assets/${r.id}?tab=schedule"><td><b>${r.name}</b><div class="secondary-text">${r.code} · ${r.category_name}</div></td><td class="nowrap">${fmt.month(r.from_period)}${r.from_period !== r.to_period ? ` – ${fmt.month(r.to_period)}` : ''}</td><td class="num">${r.months}</td><td class="num">${money(r.amount)}</td></tr>`)}</tbody></table></div>`
       : emptyState({ icon: 'checkCircle', title: 'Semua penyusutan sudah diposting' })}</div>

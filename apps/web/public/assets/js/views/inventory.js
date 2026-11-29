@@ -3,7 +3,9 @@
 import { letterhead } from './settings.js';
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, collect, validate, timeline, barList, emptyState, errorState, loadingBlock, attachLookup, lookupFetcher } from '../components.js';
-import { registerNav, can, canUse, state } from '../shell.js';
+import { registerNav, can, canUse, state, actionAllowed, fieldAccess } from '../shell.js';
+// Roles may hide cost & stock value (Settings Center → Roles → Data Sensitif).
+const costShown = () => fieldAccess('inventory.cost') !== 'hidden';
 
 const M = 'inventory';
 const crumbs = (...rest) => [{ label: 'Inventory', href: '/inventory' }, ...rest];
@@ -41,7 +43,7 @@ export async function overview(el) {
   const op = (t) => o.operations[t] || { open: 0, late: 0 };
   render($('[data-body]', el), html`
     <div class="grid g-4" style="margin-bottom:16px">
-      ${kpiCard({ label: 'Nilai persediaan', value: fmt.compact(o.stock_value, o.currency), hint: `${o.stocked_products} produk berstok · rata-rata bergerak`, link: '/inventory/stock', icon: 'box' })}
+      ${costShown() ? kpiCard({ label: 'Nilai persediaan', value: fmt.compact(o.stock_value, o.currency), hint: `${o.stocked_products} produk berstok · rata-rata bergerak`, link: '/inventory/stock', icon: 'box' }) : kpiCard({ label: 'Produk berstok', value: fmt.number(o.stocked_products) })}
       ${kpiCard({ label: 'Pengiriman siap', value: fmt.number(op('delivery').open), hint: op('delivery').late ? `${op('delivery').late} terlambat` : 'Tidak ada yang terlambat', link: '/inventory/deliveries?status=open', tone: op('delivery').late ? 'warning' : '', icon: 'truck' })}
       ${kpiCard({ label: 'Penerimaan siap', value: fmt.number(op('receipt').open), hint: op('receipt').late ? `${op('receipt').late} terlambat` : 'Barang masuk', link: '/inventory/receipts?status=open', icon: 'download' })}
       ${kpiCard({ label: 'Di bawah minimum', value: fmt.number(o.low_stock), hint: 'Perlu dipesan ulang', link: '/inventory/stock?low=1', tone: o.low_stock ? 'warning' : '', icon: 'alert' })}
@@ -84,8 +86,7 @@ export async function stock(el) {
       { label: 'Dipesan', align: 'num', render: (p) => (p.reserved ? fmt.qty(p.reserved) : html`<span class="subtle">0</span>`) },
       { label: 'Akan masuk', align: 'num', render: (p) => (p.incoming ? fmt.qty(p.incoming) : html`<span class="subtle">0</span>`) },
       { label: 'Tersedia', align: 'num', render: (p) => html`<span style="${p.available < 0 ? 'color:var(--red);font-weight:700' : ''}">${fmt.qty(p.available)}</span>` },
-      { label: 'Harga pokok', align: 'num', render: (p) => money(p.average_cost) },
-      { label: 'Nilai', align: 'num', render: (p) => money(p.value) },
+      ...(costShown() ? [{ label: 'Harga pokok', align: 'num', render: (p) => money(p.average_cost) }, { label: 'Nilai', align: 'num', render: (p) => money(p.value) }] : []),
       { label: 'Status', render: (p) => (p.low ? badge('Pesan ulang', 'amber') : p.on_hand > 0 ? badge('Tersedia', 'green') : badge('Kosong')) },
     ],
     fetch: (p, signal) => api('/api/inventory/stock' + qs(p), { signal }),
@@ -220,7 +221,7 @@ async function opEditor(el, type, existing = null) {
       <div class="field full"><label>Catatan</label><textarea class="input" name="notes" rows="2">${existing?.notes || ''}</textarea></div>
     </div></div></div>
     <div class="card"><div class="card-head"><div><h3>Produk</h3><p>${type === 'adjustment' ? 'Isi jumlah hasil hitung fisik. Selisih terhadap stok sistem dibukukan saat divalidasi.' : 'Hanya produk bertipe Barang yang memiliki stok.'}</p></div><button class="btn sm" data-add>${icon('plus', 'sm')} Tambah baris</button></div>
-      <div class="table-wrap"><table class="data lines-table"><thead><tr><th class="col-desc">Produk</th>${type === 'adjustment' ? html`<th class="num" style="width:140px">Stok sistem</th>` : ''}<th class="num col-num">${type === 'adjustment' ? 'Hasil hitung' : 'Qty'}</th>${type === 'receipt' ? html`<th class="num col-num">Harga pokok</th>` : ''}<th class="col-x"></th></tr></thead><tbody data-lines></tbody></table></div></div>
+      <div class="table-wrap"><table class="data lines-table"><thead><tr><th class="col-desc">Produk</th>${type === 'adjustment' ? html`<th class="num" style="width:140px">Stok sistem</th>` : ''}<th class="num col-num">${type === 'adjustment' ? 'Hasil hitung' : 'Qty'}</th>${type === 'receipt' && costShown() ? html`<th class="num col-num">Harga pokok</th>` : ''}<th class="col-x"></th></tr></thead><tbody data-lines></tbody></table></div></div>
   </div>`);
   const body = $('[data-lines]', el);
   const productLookup = { fetch: lookupFetcher('/api/inventory/lookup/products', (p) => ({ id: p.id, label: `${p.sku} · ${p.name}`, hint: `Di tangan ${fmt.qty(p.on_hand)} ${p.uom_name}`, raw: p })) };
@@ -228,7 +229,7 @@ async function opEditor(el, type, existing = null) {
     render(body, st.lines.map((l, i) => html`<tr data-i="${i}"><td><div class="lookup" data-lookup="p${i}"><input type="hidden" value="${l.product_id}"><input class="input sm" data-lookup-input placeholder="Cari produk / SKU…" value="${l.label}"></div></td>
       ${type === 'adjustment' ? html`<td class="num muted">${l.current === undefined || l.current === null ? '—' : fmt.qty(l.current)}</td>` : ''}
       <td><input class="input sm num" type="number" min="0" step="any" data-f="quantity" value="${l.quantity}"></td>
-      ${type === 'receipt' ? html`<td><input class="input sm num" type="number" min="0" step="any" data-f="unit_cost" value="${l.unit_cost}"></td>` : ''}
+      ${type === 'receipt' && costShown() ? html`<td><input class="input sm num" type="number" min="0" step="any" data-f="unit_cost" value="${l.unit_cost}"></td>` : ''}
       <td><button class="btn ghost sm icon" data-rm="${i}" aria-label="Hapus baris">${icon('trash', 'sm')}</button></td></tr>`));
     st.lines.forEach((l, i) => attachLookup($(`[data-lookup="p${i}"]`, body), { lookup: productLookup, onSelect: (it) => {
       if (!it) { l.product_id = ''; return; }
@@ -278,13 +279,13 @@ export async function operation(el, id) {
   const t = TYPES[d.operation_type];
   const isCount = d.operation_type === 'adjustment';
   const open = ['draft', 'ready'].includes(d.status);
-  const canValidate = open && (isCount ? can(M, 'approve') : can(M, 'update'));
+  const canValidate = open && (isCount ? can(M, 'approve') : can(M, 'update')) && actionAllowed('inventory.operations.validate');
   const A = [];
   if (d.status === 'draft' && !d.source_module && can(M, 'update')) A.push(html`<a class="btn" href="/inventory/operations/${id}/edit">${icon('edit', 'sm')} Ubah</a>`);
   if (d.status === 'draft' && can(M, 'update') && !isCount) A.push(html`<button class="btn" data-confirm>${icon('check', 'sm')} Tandai siap</button>`);
   if (canValidate) A.push(html`<button class="btn primary" data-validate>${icon('checkCircle', 'sm')} Validasi</button>`);
   A.push(html`<a class="btn" href="/inventory/operations/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak</a>`);
-  if (open && !d.source_module && can(M, 'update')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
+  if (open && !d.source_module && can(M, 'update') && actionAllowed('inventory.operations.cancel')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
   const steps = [{ key: 'draft', label: 'Draft' }, { key: 'ready', label: 'Siap' }, { key: 'done', label: 'Selesai' }];
   const idx = steps.findIndex((s) => s.key === d.status);
   const sourceLink = d.source_module === 'sales' && canUse('sales') ? html`<a href="/sales/orders/${d.source_document_id}">${d.origin}</a>`
@@ -304,7 +305,7 @@ export async function operation(el, id) {
             ${d.backorder_of ? html`<dt>Backorder dari</dt><dd><a href="/inventory/operations/${d.backorder_of}">${d.backorder_of_number}</a></dd>` : ''}${d.backorders.length ? html`<dt>Backorder</dt><dd>${d.backorders.map((b) => html`<a href="/inventory/operations/${b.id}">${b.number}</a> `)}</dd>` : ''}</dl>
         </div></div>
         <div class="table-wrap"><table class="data"><thead><tr><th>Produk</th>
-          ${isCount ? html`<th class="num">Stok sistem</th><th class="num">Hasil hitung</th><th class="num">Selisih</th>` : html`<th class="num">Permintaan</th>${d.source_type === 'internal' && open ? html`<th class="num">Tersedia di ${d.source_code}</th>` : ''}<th class="num" style="width:150px">${open ? 'Qty diproses' : 'Qty selesai'}</th>${d.operation_type === 'receipt' ? html`<th class="num">Harga pokok</th>` : ''}`}
+          ${isCount ? html`<th class="num">Stok sistem</th><th class="num">Hasil hitung</th><th class="num">Selisih</th>` : html`<th class="num">Permintaan</th>${d.source_type === 'internal' && open ? html`<th class="num">Tersedia di ${d.source_code}</th>` : ''}<th class="num" style="width:150px">${open ? 'Qty diproses' : 'Qty selesai'}</th>${d.operation_type === 'receipt' && costShown() ? html`<th class="num">Harga pokok</th>` : ''}`}
         </tr></thead><tbody>${d.lines.map((l) => {
           if (isCount) {
             const sys = d.status === 'done' ? Number(l.theoretical_quantity) : Number(l.current_quantity || 0);
@@ -315,7 +316,7 @@ export async function operation(el, id) {
           return html`<tr><td><b>${l.name}</b><div class="secondary-text">${l.sku}</div></td><td class="num">${qty(l.quantity, l.uom_name)}</td>
             ${d.source_type === 'internal' && open ? html`<td class="num"><span style="${short ? 'color:var(--red);font-weight:700' : ''}">${fmt.qty(l.available_at_source)}</span></td>` : ''}
             <td class="num">${canValidate ? html`<input class="input sm num" type="number" min="0" step="any" data-done="${l.id}" value="${short ? Math.max(0, Number(l.available_at_source)) : Number(l.quantity)}">` : html`<b>${fmt.qty(l.quantity_done)}</b>`}</td>
-            ${d.operation_type === 'receipt' ? html`<td class="num">${money(l.unit_cost, d.currency)}</td>` : ''}</tr>`;
+            ${d.operation_type === 'receipt' && costShown() ? html`<td class="num">${money(l.unit_cost, d.currency)}</td>` : ''}</tr>`;
         })}</tbody></table></div>
         ${d.notes ? html`<div class="card-body" style="border-top:1px solid var(--border)"><p class="section-title">Catatan</p><p style="margin:0;white-space:pre-wrap">${d.notes}</p></div>` : ''}
       </div>

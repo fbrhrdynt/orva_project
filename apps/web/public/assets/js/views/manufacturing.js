@@ -4,7 +4,7 @@
 // work centers.
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, attachLookup, lookupFetcher, timeline, barList, emptyState, errorState, loadingBlock } from '../components.js';
-import { registerNav, can } from '../shell.js';
+import { registerNav, can, actionAllowed } from '../shell.js';
 
 const M = 'manufacturing';
 const crumbs = (...rest) => [{ label: 'Manufacturing', href: '/manufacturing' }, ...rest];
@@ -94,7 +94,7 @@ export async function order(el, id) {
   if (o.status === 'draft' && can(M, 'update')) A.push(html`<button class="btn primary" data-a="confirm">${icon('check', 'sm')} Konfirmasi</button>`);
   if (o.status === 'confirmed' && can(M, 'update')) A.push(html`<button class="btn" data-a="start">${icon('clock', 'sm')} Mulai produksi</button>`);
   if (open && can(M, 'update')) A.push(html`<button class="btn primary" data-produce>${icon('checkCircle', 'sm')} Selesaikan produksi</button>`);
-  if (['draft', 'confirmed', 'in_progress'].includes(o.status) && o.can_supervise) A.push(html`<button class="btn ghost" data-cancel>Batalkan</button>`);
+  if (['draft', 'confirmed', 'in_progress'].includes(o.status) && o.can_supervise && actionAllowed('manufacturing.orders.cancel')) A.push(html`<button class="btn ghost" data-cancel>Batalkan</button>`);
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: 'Perintah Produksi', href: '/manufacturing/orders' }, { label: o.number }), title: `${o.product_name}`, description: html`${o.number} · ${qty(o.quantity, o.uom_name)}${o.origin ? ' · ' + o.origin : ''} · mulai ${fmt.date(o.planned_start)}${o.deadline ? ' · tenggat ' + fmt.date(o.deadline) : ''}`, actions: html`${badge(...STATUS[o.status])}${A}` })}
     ${o.status === 'done' ? html`<div class="callout green" style="margin-bottom:14px">${icon('checkCircle', 'sm')} Dihasilkan ${qty(o.quantity_produced, o.uom_name)} pada ${fmt.datetime(o.done_at)}. Stok dicatat di Inventory: ${o.inventory_reference}.</div>` : ''}
     ${o.status === 'cancelled' ? html`<div class="callout red" style="margin-bottom:14px">Dibatalkan: ${o.status_reason}</div>` : ''}

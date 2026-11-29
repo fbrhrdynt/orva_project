@@ -6,7 +6,7 @@ import {
   pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, bindLookups, attachLookup, collect, validate, timeline, barList, columnChart,
   emptyState, errorState, loadingBlock, lookupFetcher,
 } from '../components.js';
-import { registerNav, can, canUse, state } from '../shell.js';
+import { registerNav, can, canUse, state, actionAllowed, fieldAccess } from '../shell.js';
 
 const M = 'sales';
 const crumbs = (...rest) => [{ label: 'Sales', href: '/sales' }, ...rest];
@@ -171,7 +171,7 @@ export function payments(el) {
       { label: 'Metode', render: (p) => html`${METHODS[p.method]}${p.reference ? html`<div class="secondary-text">${p.reference}</div>` : ''}` },
       { label: 'Status', render: (p) => statusBadge(p.status === 'posted' ? 'paid' : 'cancelled', p.status === 'posted' ? 'Tercatat' : 'Dibatalkan') },
       { label: 'Jumlah', align: 'num', render: (p) => html`<b>${money(p.amount, p.currency)}</b>` },
-      { label: '', render: (p) => (p.status === 'posted' && can(M, 'approve') ? html`<button class="btn sm ghost" data-cancel-pay="${p.id}" title="Batalkan pembayaran">${icon('xCircle', 'sm')}</button>` : '') },
+      { label: '', render: (p) => (p.status === 'posted' && can(M, 'approve') && actionAllowed('sales.payments.cancel') ? html`<button class="btn sm ghost" data-cancel-pay="${p.id}" title="Batalkan pembayaran">${icon('xCircle', 'sm')}</button>` : '') },
     ],
     fetch: (p, signal) => api('/api/sales/payments' + qs(p), { signal }),
     empty: { icon: 'money', title: 'Belum ada pembayaran', text: 'Catat pembayaran dari halaman invoice.' },
@@ -366,7 +366,7 @@ export async function quotationView(el, id) {
   const upd = can(M, 'update');
   if (s === 'draft' && upd) A.push(html`<a class="btn" href="/sales/quotations/${id}/edit">${icon('edit', 'sm')} Ubah</a>`);
   if (s === 'draft' && d.approval_required && upd) A.push(html`<button class="btn primary" data-a="request_approval">${icon('shield', 'sm')} Ajukan persetujuan</button>`);
-  if (s === 'pending_approval' && can(M, 'approve')) A.push(html`<button class="btn" data-a="reject_approval">Kembalikan</button><button class="btn primary" data-a="approve">${icon('check', 'sm')} Setujui</button>`);
+  if (s === 'pending_approval' && can(M, 'approve') && actionAllowed('sales.quotations.approve')) A.push(html`<button class="btn" data-a="reject_approval">Kembalikan</button><button class="btn primary" data-a="approve">${icon('check', 'sm')} Setujui</button>`);
   if (['draft', 'approved', 'sent'].includes(s) && ds !== 'expired' && upd && (!d.approval_required || d.approved_at)) {
     if (s !== 'sent') A.push(html`<button class="btn" data-a="send">${icon('send', 'sm')} Tandai terkirim</button>`);
     A.push(html`<button class="btn primary" data-a="confirm">${icon('checkCircle', 'sm')} Konfirmasi jadi SO</button>`);
@@ -450,7 +450,7 @@ export async function orderView(el, id) {
   if (d.status !== 'cancelled' && upd && toInvoice) A.push(html`<button class="btn primary" data-invoice>${icon('receipt', 'sm')} Buat invoice</button>`);
   A.push(html`<a class="btn" href="/sales/orders/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak</a>`);
   if (can(M, 'update')) A.push(html`<button class="btn" data-email-doc="orders" data-id="${id}">${icon('mail', 'sm')} Kirim email</button>`);
-  if (d.status === 'confirmed' && upd && !d.deliveries.length && !d.invoices.some((i) => i.status === 'posted')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
+  if (d.status === 'confirmed' && upd && actionAllowed('sales.orders.cancel') && !d.deliveries.length && !d.invoices.some((i) => i.status === 'posted')) A.push(html`<button class="btn ghost" data-cancel>${icon('xCircle', 'sm')} Batalkan</button>`);
   render(el, html`<div class="page">
     ${pageHeader({ crumbs: crumbs({ label: 'Sales Orders', href: '/sales/orders' }, { label: d.number }), title: d.number, description: `${d.customer_name} · ${money(d.amount_total, d.currency)}`, actions: html`${A}` })}
     ${d.status === 'cancelled' ? html`<div class="callout red" style="margin-bottom:14px">${icon('xCircle', 'sm')} Dibatalkan: ${d.status_reason}</div>` : ''}
@@ -513,11 +513,11 @@ export async function invoiceView(el, id) {
   const isCN = d.move_type === 'credit_note';
   const label = isCN ? 'Credit Note' : 'Invoice';
   const A = [];
-  if (d.status === 'draft' && upd) A.push(html`<button class="btn" data-cancel-draft>Batalkan draft</button><button class="btn primary" data-post>${icon('check', 'sm')} Posting invoice</button>`);
-  if (d.status === 'posted' && !isCN && ['not_paid', 'partial'].includes(d.payment_state) && upd) A.push(html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
+  if (d.status === 'draft' && upd) A.push(html`${actionAllowed('sales.invoices.cancel') ? html`<button class="btn" data-cancel-draft>Batalkan draft</button>` : ''}${actionAllowed('sales.invoices.post') ? html`<button class="btn primary" data-post>${icon('check', 'sm')} Posting invoice</button>` : ''}`);
+  if (d.status === 'posted' && !isCN && ['not_paid', 'partial'].includes(d.payment_state) && upd && actionAllowed('sales.payments.register')) A.push(html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
   if (d.status !== 'draft') A.push(html`<a class="btn" href="/sales/invoices/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak / PDF</a>`);
   if (d.status === 'posted' && can(M, 'update')) A.push(html`<button class="btn" data-email-doc="invoices" data-id="${id}">${icon('mail', 'sm')} Kirim email</button>`);
-  if (d.status === 'posted' && !isCN && d.payment_state === 'not_paid' && can(M, 'approve')) A.push(html`<button class="btn ghost" data-credit>${icon('restore', 'sm')} Credit note</button>`);
+  if (d.status === 'posted' && !isCN && d.payment_state === 'not_paid' && can(M, 'approve') && actionAllowed('sales.invoices.credit_note')) A.push(html`<button class="btn ghost" data-credit>${icon('restore', 'sm')} Credit note</button>`);
   const stateBadge = d.status === 'posted' ? (d.overdue ? statusBadge('expired', 'Lewat jatuh tempo') : statusBadge(d.payment_state, PAY[d.payment_state])) : statusBadge(d.status, d.status === 'draft' ? 'Draft' : 'Dibatalkan');
   render(el, html`<div class="page">
     ${pageHeader({ crumbs: crumbs({ label: 'Invoices', href: '/sales/invoices' }, { label: d.number || 'Draft' }), title: d.number || `${label} draft`, description: `${d.customer_name} · ${money(d.amount_total, d.currency)}`, actions: html`${A}` })}
@@ -598,7 +598,8 @@ const productFields = (cat) => [
   { name: 'product_type', label: 'Tipe', type: 'select', required: true, options: [{ value: 'goods', label: 'Barang' }, { value: 'service', label: 'Jasa' }], default: 'goods' },
   { name: 'category_id', label: 'Kategori', type: 'select', options: cat.categories.map((c) => ({ value: c.id, label: c.name })) },
   { name: 'sale_price', label: 'Harga jual', type: 'number', min: 0, required: true, money: true },
-  { name: 'cost_price', label: 'Harga pokok', type: 'number', min: 0, money: true },
+  // Hidden from the form when the role may not change cost (the server keeps the stored value).
+  ...(fieldAccess('sales.cost_price') === 'visible' ? [{ name: 'cost_price', label: 'Harga pokok', type: 'number', min: 0, money: true }] : []),
   { name: 'uom_id', label: 'Satuan', type: 'select', options: cat.uoms.map((u) => ({ value: u.id, label: u.name })) },
   { name: 'tax_id', label: 'Pajak default', type: 'select', options: cat.taxes.map((t) => ({ value: t.id, label: t.name })) },
   { name: 'description', label: 'Deskripsi', type: 'textarea' },

@@ -3,7 +3,7 @@
 import { letterhead } from './settings.js';
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, query, $, $$, today, esc } from '../core.js';
 import { pageHeader, kpiCard, statusBadge, badge, DataTable, formFields, collect, validate, timeline, barList, columnChart, emptyState, errorState, loadingBlock, attachLookup, lookupFetcher } from '../components.js';
-import { registerNav, can, canUse, state } from '../shell.js';
+import { registerNav, can, canUse, state, actionAllowed } from '../shell.js';
 
 const M = 'procurement';
 const crumbs = (...rest) => [{ label: 'Procurement', href: '/procurement' }, ...rest];
@@ -317,13 +317,13 @@ export async function order(el, id) {
   const toBill = isPO && d.lines.some((l) => l.qty_to_bill > 0);
   const A = [];
   if (['draft', 'sent'].includes(d.status) && upd) A.push(html`<a class="btn" href="/procurement/orders/${id}/edit">${icon('edit', 'sm')} Ubah</a>${d.status === 'draft' ? html`<button class="btn" data-a="send">${icon('send', 'sm')} Tandai terkirim</button>` : ''}<button class="btn primary" data-a="confirm">${icon('checkCircle', 'sm')} Konfirmasi PO</button>`);
-  if (d.status === 'pending_approval' && can(M, 'approve')) A.push(html`<button class="btn" data-a="reject_approval">Kembalikan</button><button class="btn primary" data-a="approve">${icon('check', 'sm')} Setujui PO</button>`);
+  if (d.status === 'pending_approval' && can(M, 'approve') && actionAllowed('procurement.orders.approve')) A.push(html`<button class="btn" data-a="reject_approval">Kembalikan</button><button class="btn primary" data-a="approve">${icon('check', 'sm')} Setujui PO</button>`);
   if (manualReceive && upd) A.push(html`<button class="btn" data-receive>${icon('check', 'sm')} Terima jasa${d.inventory_enabled ? '' : ' / barang'}</button>`);
   if (toBill && can(M, 'create')) A.push(html`<button class="btn primary" data-a="create_bill">${icon('receipt', 'sm')} Buat tagihan</button>`);
   A.push(html`<a class="btn" href="/procurement/orders/${id}/print" target="_blank">${icon('printer', 'sm')} Cetak</a>`);
   const more = [];
   if (d.status === 'purchase' && upd) more.push(['revise', 'Revisi PO', 'edit']);
-  if (['draft', 'sent', 'pending_approval', 'purchase'].includes(d.status) && upd) more.push(['cancel', 'Batalkan', 'xCircle']);
+  if (['draft', 'sent', 'pending_approval', 'purchase'].includes(d.status) && upd && actionAllowed('procurement.orders.cancel')) more.push(['cancel', 'Batalkan', 'xCircle']);
   if (d.status === 'cancelled' && upd) more.push(['reset_to_draft', 'Kembali ke draft', 'restore']);
   const flow = ['draft', 'sent', ...(d.approval_required ? ['pending_approval'] : []), 'purchase', 'done'];
   const labels = { draft: 'RFQ', sent: 'Terkirim', pending_approval: 'Persetujuan', purchase: 'PO', done: 'Selesai' };
@@ -402,9 +402,9 @@ export async function bill(el, id) {
   const isDN = d.move_type === 'debit_note';
   const upd = can(M, 'update');
   const A = [];
-  if (d.status === 'draft' && upd) A.push(html`<button class="btn" data-cancel>Batalkan draft</button><button class="btn primary" data-post>${icon('check', 'sm')} Posting tagihan</button>`);
-  if (d.status === 'posted' && !isDN && ['not_paid', 'partial'].includes(d.payment_state) && upd) A.push(html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
-  if (d.status === 'posted' && !isDN && d.payment_state === 'not_paid' && can(M, 'approve')) A.push(html`<button class="btn ghost" data-reverse>${icon('restore', 'sm')} Debit note</button>`);
+  if (d.status === 'draft' && upd) A.push(html`<button class="btn" data-cancel>Batalkan draft</button>${actionAllowed('procurement.bills.post') ? html`<button class="btn primary" data-post>${icon('check', 'sm')} Posting tagihan</button>` : ''}`);
+  if (d.status === 'posted' && !isDN && ['not_paid', 'partial'].includes(d.payment_state) && upd && actionAllowed('procurement.payments.register')) A.push(html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
+  if (d.status === 'posted' && !isDN && d.payment_state === 'not_paid' && can(M, 'approve') && actionAllowed('procurement.bills.reverse')) A.push(html`<button class="btn ghost" data-reverse>${icon('restore', 'sm')} Debit note</button>`);
   render(el, html`<div class="page">
     ${pageHeader({ crumbs: crumbs({ label: 'Tagihan Supplier', href: '/procurement/bills' }, { label: d.number || 'Draft' }), title: d.number || 'Tagihan draft', description: `${d.supplier_name} · ${money(d.amount_total, d.currency)}`, actions: html`${A}` })}
     ${d.status === 'draft' ? html`<div class="callout" style="margin-bottom:14px">${icon('info', 'sm')} Cocokkan dengan invoice fisik supplier dan isi nomornya sebelum diposting. Tagihan posted tidak dapat diubah; koreksi dengan debit note.</div>` : ''}
@@ -455,7 +455,7 @@ export function payments(el) {
       { label: 'Metode', render: (p) => html`${METHODS[p.method]}<div class="secondary-text">${p.reference || ''}</div>` },
       { label: 'Status', render: (p) => badge(p.status === 'posted' ? 'Tercatat' : 'Dibatalkan', p.status === 'posted' ? 'green' : '') },
       { label: 'Jumlah', align: 'num', render: (p) => html`<b>${money(p.amount, p.currency)}</b>` },
-      { label: '', render: (p) => (p.status === 'posted' && can(M, 'approve') ? html`<button class="btn sm ghost" data-cancel-pay="${p.id}" title="Batalkan">${icon('xCircle', 'sm')}</button>` : '') },
+      { label: '', render: (p) => (p.status === 'posted' && can(M, 'approve') && actionAllowed('procurement.payments.cancel') ? html`<button class="btn sm ghost" data-cancel-pay="${p.id}" title="Batalkan">${icon('xCircle', 'sm')}</button>` : '') },
     ],
     fetch: (p, signal) => api('/api/procurement/payments' + qs(p), { signal }),
     empty: { icon: 'money', title: 'Belum ada pembayaran supplier' },

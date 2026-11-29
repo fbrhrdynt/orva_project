@@ -11,6 +11,7 @@ import { pool, tx } from '../../../platform/lib/db.mjs';
 import { todayIso } from '../../../platform/lib/dates.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, decimal, dateValue, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, can } from '../../../platform/lib/session.mjs';
+import { actionAllowed } from '../../../platform/lib/access.mjs';
 import { audit, nextNumber, subscribe } from '../../../platform/lib/audit.mjs';
 import { baseCurrency } from '../../../platform/lib/settings.mjs';
 import { contract as crm } from '../../mod-crm/api/module.mjs';
@@ -204,7 +205,7 @@ async function getProject(req, url, { id }) {
   ]);
   return {
     data: {
-      ...p, can_manage: manage, can_invoice: manage && p.billing_type !== 'non_billable' && can(s, 'sales', 'create'),
+      ...p, can_manage: manage, can_invoice: manage && p.billing_type !== 'non_billable' && can(s, 'sales', 'create') && actionAllowed(s, 'projects.billing.invoice'),
       members: members.rows.map((m) => (manage ? m : { ...m, bill_rate: undefined })), milestones: milestones.rows.map((m) => (manage || p.billing_type === 'non_billable' ? m : { ...m, amount: undefined })),
       stats: await projectStats(pool, p, manage), events: await events(s.organization.id, 'project', id),
     },
@@ -689,7 +690,7 @@ async function billingPreview(req, url, { id }) {
     data: {
       time: time.rows.map((r) => ({ ...r, hours: Number(r.hours), bill_rate: Number(r.bill_rate), amount: round2(Number(r.hours) * Number(r.bill_rate)) })),
       milestones: milestones.rows, invoices: invoices.rows.map((r) => ({ ...r, amount: round2(r.amount), link: `/sales/invoices/${r.invoice_id}` })),
-      can_invoice: p.billing_type !== 'non_billable' && can(s, 'sales', 'create'), currency: p.currency,
+      can_invoice: p.billing_type !== 'non_billable' && can(s, 'sales', 'create') && actionAllowed(s, 'projects.billing.invoice'), currency: p.currency,
       taxes: can(s, 'sales', 'read') ? (await sales.getTaxes(s.organization.id)).filter((t) => t.active) : [],
     },
   };

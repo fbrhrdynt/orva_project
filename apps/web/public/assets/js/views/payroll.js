@@ -2,7 +2,7 @@
 // salary data per employee, salary components and BPJS/overtime settings.
 import { html, raw, render, icon, api, fmt, toast, toastError, openDrawer, openModal, confirmDialog, busy, navigate, $, $$, today, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, formFields, collect, validate, timeline, emptyState, errorState, loadingBlock } from '../components.js';
-import { can, state, fieldAccess } from '../shell.js';
+import { can, state, fieldAccess, actionAllowed } from '../shell.js';
 import { letterhead } from './settings.js';
 
 const isHr = () => state.me.membership.is_admin || (can('hr', 'approve') && fieldAccess('hr.salary') !== 'hidden');
@@ -48,8 +48,8 @@ export async function run(el, id) {
   try { r = (await api(`/api/hr/payroll/runs/${id}`)).data; } catch (err) { render(el, html`<div class="page">${errorState(err.message, false)}</div>`); return; }
   const money = (v) => fmt.money(v, r.currency);
   const A = [];
-  if (r.status === 'draft') A.push(html`<button class="btn" data-a="cancel">Batalkan</button><button class="btn" data-a="recalculate">${icon('refresh', 'sm')} Hitung ulang</button><button class="btn primary" data-a="confirm">${icon('check', 'sm')} Konfirmasi</button>`);
-  if (r.status === 'confirmed') A.push(html`<button class="btn ghost" data-a="cancel">Batalkan</button><a class="btn" href="/api/hr/payroll/runs/${id}/export" download>${icon('download', 'sm')} Daftar transfer</a><button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>`);
+  if (r.status === 'draft') A.push(html`${actionAllowed('hr.payroll.cancel') ? html`<button class="btn" data-a="cancel">Batalkan</button>` : ''}<button class="btn" data-a="recalculate">${icon('refresh', 'sm')} Hitung ulang</button>${actionAllowed('hr.payroll.confirm') ? html`<button class="btn primary" data-a="confirm">${icon('check', 'sm')} Konfirmasi</button>` : ''}`);
+  if (r.status === 'confirmed') A.push(html`${actionAllowed('hr.payroll.cancel') ? html`<button class="btn ghost" data-a="cancel">Batalkan</button>` : ''}<a class="btn" href="/api/hr/payroll/runs/${id}/export" download>${icon('download', 'sm')} Daftar transfer</a>${actionAllowed('hr.payroll.pay') ? html`<button class="btn primary" data-pay>${icon('money', 'sm')} Catat pembayaran</button>` : ''}`);
   if (r.status === 'paid') A.push(html`<a class="btn" href="/api/hr/payroll/runs/${id}/export" download>${icon('download', 'sm')} Daftar transfer</a>`);
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: period(r.period) }), title: `Payroll ${period(r.period)}`, description: html`${r.number || 'Draft'} · ${fmt.date(r.date_from)} – ${fmt.date(r.date_to)} · bayar ${fmt.date(r.pay_date)}`, actions: html`${badge(...STATUS[r.status])}${A}` })}
     ${r.status === 'draft' ? html`<div class="callout" style="margin-bottom:14px">${icon('info', 'sm')} Draft: periksa slip, tambahkan bonus/THR/potongan bila perlu, lalu konfirmasi. Konfirmasi mengunci slip, menerbitkan slip ke karyawan dan menjurnal ke Finance.</div>` : ''}
