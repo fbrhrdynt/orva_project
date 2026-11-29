@@ -15,6 +15,7 @@ const TYPES = {
   delivery: { label: 'Pengiriman', plural: 'Delivery Orders', path: 'deliveries', icon: 'truck', partner: 'Customer', desc: 'Barang keluar ke customer. Dibuat otomatis dari Sales Order.' },
   internal: { label: 'Transfer', plural: 'Transfer Internal', path: 'transfers', icon: 'repeat', partner: 'Keterangan', desc: 'Pemindahan stok antar lokasi atau gudang.' },
   adjustment: { label: 'Stock opname', plural: 'Stock Opname', path: 'counts', icon: 'checkCircle', partner: 'Keterangan', desc: 'Hitung fisik stok; selisih dibukukan sebagai penyesuaian.' },
+  production: { label: 'Produksi', plural: 'Produksi', path: 'production', icon: 'factory', partner: 'Keterangan', desc: 'Konsumsi bahan & hasil produksi dari Manufacturing.' },
 };
 const typeByPath = Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [v.path, k]));
 const opBadge = (o) => statusBadge(o.status === 'ready' && o.scheduled_date < today() ? 'expired' : o.status, o.status === 'ready' && o.scheduled_date < today() ? 'Terlambat' : STATUS[o.status]);
@@ -166,7 +167,7 @@ export function moves(el) {
 export function operations(el, type) {
   const t = TYPES[type];
   render(el, html`<div class="page">${pageHeader({ crumbs: crumbs({ label: t.plural }), title: t.plural, description: t.desc,
-    actions: can(M, 'create') ? html`<a class="btn primary" href="/inventory/${t.path}/new">${icon('plus', 'sm')} ${t.label} baru</a>` : '' })}<div data-table></div></div>`);
+    actions: can(M, 'create') && type !== 'production' ? html`<a class="btn primary" href="/inventory/${t.path}/new">${icon('plus', 'sm')} ${t.label} baru</a>` : '' })}<div data-table></div></div>`);
   new DataTable($('[data-table]', el), {
     searchPlaceholder: `Cari nomor, ${t.partner.toLowerCase()}, dokumen sumber…`, defaultSort: 'created_at', defaultDirection: 'desc',
     filters: [{ key: 'status', label: 'Status', type: 'chips', default: type === 'adjustment' ? '' : 'open', options: [{ value: 'open', label: 'Terbuka' }, { value: 'late', label: 'Terlambat' }, { value: 'done', label: 'Selesai' }, { value: 'cancelled', label: 'Dibatalkan' }, { value: '', label: 'Semua' }] }],
@@ -423,7 +424,7 @@ export function routes(route, guard) {
   route('/inventory/config/locations', guard(M, locationsPage));
   for (const [type, t] of Object.entries(TYPES)) {
     route(`/inventory/${t.path}`, guard(M, (el) => operations(el, type)));
-    route(`/inventory/${t.path}/new`, guard(M, (el) => newOperation(el, t.path), 'create'));
+    if (type !== 'production') route(`/inventory/${t.path}/new`, guard(M, (el) => newOperation(el, t.path), 'create'));
   }
   route('/inventory/operations/:id', guard(M, (el, p) => operation(el, p.id)));
   route('/inventory/operations/:id/edit', guard(M, (el, p) => editOperation(el, p.id), 'update'));

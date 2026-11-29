@@ -1,0 +1,26 @@
+{
+  "key": "manufacturing",
+  "name": "Manufacturing",
+  "description": "Bill of materials, perintah produksi, work order & kebutuhan bahan",
+  "route": "/manufacturing",
+  "category": "operations",
+  "icon": "factory",
+  "color": "amber",
+  "order": 45,
+  "requires": ["sales", "inventory"],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Work center dengan biaya per jam dan kapasitas.",
+        "Bill of materials: komponen (dengan scrap), routing operasi per work center.",
+        "Perintah produksi (MO): cek ketersediaan bahan, work order dengan timer operator, penyelesaian produksi.",
+        "Produksi tercatat di Inventory: konsumsi bahan & barang jadi bernilai biaya bahan; biaya tenaga kerja per MO.",
+        "MO otomatis dari Sales Order untuk produk make-to-order; laporan kebutuhan bahan & kekurangan."
+      ]
+    }
+  ]
+}

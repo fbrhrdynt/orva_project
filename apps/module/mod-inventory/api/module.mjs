@@ -257,6 +257,7 @@ async function createOperation(req) {
   const s = await requirePermission(req, MODULE, 'create');
   const b = await readJson(req);
   const type = oneOf(b.operation_type, Object.keys(TYPES), 'Tipe operasi');
+  if (type === 'production') fail(422, 'Operasi produksi dibuat dari perintah produksi di Manufacturing.');
   return tx(async (client) => {
     const input = await operationInput(client, s, b, type);
     const op = await insertOperation(client, s, { ...input, status: 'draft' }, input.lines);

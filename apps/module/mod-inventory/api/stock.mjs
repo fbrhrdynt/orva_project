@@ -15,6 +15,7 @@ export const TYPES = {
   delivery: { label: 'Pengiriman', prefix: 'OUT', key: 'inventory.delivery' },
   internal: { label: 'Transfer internal', prefix: 'INT', key: 'inventory.internal' },
   adjustment: { label: 'Stock opname', prefix: 'ADJ', key: 'inventory.adjustment' },
+  production: { label: 'Produksi', prefix: 'MFG', key: 'inventory.production' },
 };
 
 // ------------------------------------------------------------ defaults
@@ -65,6 +66,7 @@ export function assertRoute(type, src, dst) {
     delivery: src.location_type === 'internal' && dst.location_type === 'customer',
     internal: src.location_type === 'internal' && dst.location_type === 'internal' && src.id !== dst.id,
     adjustment: src.location_type === 'adjustment' && dst.location_type === 'internal',
+    production: (src.location_type === 'internal' && dst.location_type === 'production') || (src.location_type === 'production' && dst.location_type === 'internal'),
   }[type];
   if (!ok) {
     const msg = {
@@ -72,6 +74,7 @@ export function assertRoute(type, src, dst) {
       delivery: 'Pengiriman harus dari lokasi gudang ke lokasi Customer.',
       internal: 'Transfer internal harus antar dua lokasi gudang yang berbeda.',
       adjustment: 'Stock opname dilakukan pada satu lokasi gudang.',
+      production: 'Produksi memindahkan barang antara lokasi gudang dan lokasi produksi.',
     }[type];
     fail(422, msg);
   }
@@ -221,7 +224,7 @@ export async function validateOperation(db, session, op, done = {}, { backorder 
     if (qty <= EPS) continue;
 
     let cost;
-    if (op.operation_type === 'receipt') {
+    if (op.operation_type === 'receipt' || (op.operation_type === 'production' && src.location_type === 'production')) {
       cost = Number(l.unit_cost) || await avgCost(db, orgId, l.product_id, 0);
       const before = await totalOnHand(db, orgId, l.product_id);
       const avg = await avgCost(db, orgId, l.product_id, 0);
@@ -334,7 +337,56 @@ export async function onPurchaseOrderCancelled(db, session, event) {
 }
 
 /** Contract for other modules: products whose forecast is below the reorder minimum. */
+/** Virtual production location (created on first use). */
+async function productionLocation(db, orgId) {
+  await ensureDefaults(db, orgId);
+  await db.query(`INSERT INTO inventory.locations(organization_id, warehouse_id, code, name, location_type, is_default) VALUES ($1, NULL, 'Virtual/Production', 'Produksi', 'production', true) ON CONFLICT (organization_id, code) DO NOTHING`, [orgId]);
+  return defaultLocation(db, orgId, 'production');
+}
+
 export const contract = {
+  /** Stock figures per product (on hand, reserved, incoming, available, average cost) for other modules. */
+  async stockLevels(orgId, productIds, db = pool) {
+    const m = await stockLevels(db, orgId, productIds);
+    return Object.fromEntries([...m.entries()].map(([k, v]) => [k, { on_hand: v.on_hand, available: v.available, incoming: v.incoming, reserved: v.reserved, average_cost: v.average_cost }]));
+  },
+  /** Warehouse stock locations (for production source/destination). */
+  async stockLocations(orgId, db = pool) {
+    await ensureDefaults(db, orgId);
+    const { rows } = await db.query(`SELECT l.id, l.code, l.name, w.name AS warehouse_name, l.is_default FROM inventory.locations l LEFT JOIN inventory.warehouses w ON w.id = l.warehouse_id
+                                      WHERE l.organization_id = $1 AND l.location_type = 'internal' AND l.active ORDER BY l.is_default DESC, l.code`, [orgId]);
+    return rows;
+  },
+  /**
+   * Record a production run: consume components from `location_id` (or the
+   * default stock location) and receive the finished product there, valued
+   * at the consumed component cost. Runs inside the caller's transaction and
+   * publishes inventory.production.done twice (consumption and output).
+   */
+  async recordProduction(db, session, { reference, document_id, location_id = null, consume, produce }) {
+    const orgId = session.organization.id;
+    const stock = location_id || await defaultLocation(db, orgId, 'internal');
+    await getLocation(db, orgId, stock, 'Lokasi produksi');
+    const prod = await productionLocation(db, orgId);
+    const comps = consume.filter((c) => Number(c.quantity) > EPS);
+    const ids = [...new Set([...comps.map((c) => c.product_id), produce.product_id])];
+    const byId = await resolveProducts(db, orgId, ids);
+    const line = (p, qty, cost = 0) => ({ product_id: p.id, sku: p.sku, name: p.name, uom_name: p.uom_name || '', quantity: round4(qty), unit_cost: cost });
+    let componentCost = 0; let consumption = null;
+    if (comps.length) {
+      consumption = await insertOperation(db, session, { operation_type: 'production', status: 'ready', source_location_id: stock, destination_location_id: prod, origin: reference, source_module: 'manufacturing', source_document_id: document_id, partner_name: 'Konsumsi bahan' },
+        comps.map((c) => line(byId.get(c.product_id), c.quantity)));
+      await validateOperation(db, session, consumption, {}, { backorder: false });
+      const v = await db.query(`SELECT COALESCE(sum(value), 0) AS v FROM inventory.stock_moves WHERE operation_id = $1`, [consumption.id]);
+      componentCost = Number(v.rows[0].v);
+    }
+    const qty = round4(produce.quantity);
+    const unitCost = qty > 0 ? round4(componentCost / qty) : 0;
+    const output = await insertOperation(db, session, { operation_type: 'production', status: 'ready', source_location_id: prod, destination_location_id: stock, origin: reference, source_module: 'manufacturing', source_document_id: document_id, partner_name: 'Hasil produksi' },
+      [line(byId.get(produce.product_id), qty, unitCost)]);
+    await validateOperation(db, session, output, {}, { backorder: false });
+    return { consumption_id: consumption?.id || null, consumption_number: consumption?.number || null, output_id: output.id, output_number: output.number, component_cost: round2(componentCost), unit_cost: unitCost };
+  },
   async reorderSuggestions(orgId, db = pool) {
     const { rows } = await db.query(`SELECT product_id FROM inventory.product_stock WHERE organization_id = $1 AND min_quantity > 0`, [orgId]);
     const levels = await stockLevels(db, orgId, rows.map((r) => r.product_id));

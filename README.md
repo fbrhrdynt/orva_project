@@ -29,6 +29,7 @@ apps/
     mod-hr/            HR: api/, migrations/
     mod-projects/      Projects & Timesheet: api/, migrations/
     mod-service/       Service / Helpdesk: api/, migrations/
+    mod-manufacturing/ Manufacturing: api/, migrations/
     mod-assets/        Asset Management: api/, migrations/ (UI at /fixed-assets; /assets is static files)
 scripts/               deploy-orva.sh, check-syntax.mjs, bootstrap-orva-admin.mjs
 tests/                 API integration tests (node:test)
@@ -115,5 +116,7 @@ nginx `orva.febro.id` → `127.0.0.1:3210`. Health: `GET /healthz`.
 | Service / Helpdesk (tickets from CRM customers, SLA per priority, assignment, replies / customer messages / internal notes, resolution & satisfaction, time pushed to the Projects timesheet, CRM timeline, reports) | Existing |
 | Module registry (per-module versions & changelogs, release history, beta/maintenance/disabled, version withdrawal, module generator) | Existing |
 | Service: inbound email & WhatsApp, customer portal, business-hours SLA | Planned |
-| Other modules (Manufacturing, …) | Planned |
+| Manufacturing (work centers with cost/hour, BOMs with components, allowance and routing, BOM cost, manufacturing orders with requirements & shortages, work orders with operator timers and shop-floor queue, production through Inventory production operations valued at consumed material cost, labor cost per MO, make-to-order MOs from confirmed sales orders, material requirements) | Existing |
+| Manufacturing: overhead absorption into inventory value, quality checks, subcontracting, capacity scheduling | Planned |
+| Other modules (Quality, Fleet, Marketing, Subscriptions, Documents, Analytics) | Planned |
 | Separate database per module | Planned — modules currently use separate schemas in one database |

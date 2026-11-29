@@ -11,8 +11,16 @@
     "sales"
   ],
   "entry": "api/module.mjs",
-  "version": "0.1.1.0",
+  "version": "0.2.0.0",
   "changelog": [
+    {
+      "version": "0.2.0.0",
+      "date": "2026-11-29",
+      "notes": [
+        "Operasi Produksi (MFG) dan lokasi virtual Produksi untuk Manufacturing: konsumsi bahan & hasil produksi bernilai biaya bahan.",
+        "Kontrak stockLevels, stockLocations dan recordProduction untuk modul lain."
+      ]
+    },
     {
       "version": "0.1.1.0",
       "date": "2026-11-28",
