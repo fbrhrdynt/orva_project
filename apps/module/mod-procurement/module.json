@@ -70,7 +70,6 @@
       "version": "0.1.3.1",
       "date": "2026-11-29",
       "notes": [
-        "--fix",
         "Tombol aksi yang diblokir role dan kolom data sensitif yang disembunyikan tidak lagi ditampilkan."
       ]
     },
@@ -78,7 +77,6 @@
       "version": "0.1.3.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Aksi khusus dapat diblokir per role melalui editor role di Settings Center."
       ]
     },
@@ -86,7 +84,6 @@
       "version": "0.1.2.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Kontrak analytics untuk Dashboard Eksekutif (tren bulanan, KPI & peringkat)."
       ]
     },

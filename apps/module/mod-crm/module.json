@@ -35,7 +35,6 @@
       "version": "0.3.2.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Cakupan data per role (semua data / hanya milik sendiri) untuk leads, kontak, opportunity, aktivitas tampil di editor role."
       ]
     },

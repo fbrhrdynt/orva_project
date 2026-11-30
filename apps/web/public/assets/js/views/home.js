@@ -1,5 +1,5 @@
 // Console views: executive dashboard, applications, notifications.
-import { html, render, icon, api, fmt, $ } from '../core.js';
+import { html, render, icon, api, fmt, $, today } from '../core.js';
 import { pageHeader, kpiCard, formatKpi, barList, columnChart, statusBadge, emptyState, errorState, loadingBlock, moduleIcon } from '../components.js';
 import { state, launcherContent, bindLauncher, moduleMeta } from '../shell.js';
 
@@ -54,7 +54,7 @@ export async function dashboard(el) {
         ${sales && sales.approvals ? html`<a class="card kpi warning" href="/sales/quotations?status=pending_approval"><span class="label">${icon('shield', 'sm')} Menunggu persetujuan</span><span class="value">${sales.approvals}</span><span class="hint">Quotation perlu ditinjau</span></a>` : ''}
         ${crm ? html`<div class="card"><div class="card-head"><div><h3>Aktivitas mendatang</h3><p>Follow-up CRM yang belum selesai</p></div><a class="btn sm ghost" href="/crm/activities?due=open">Semua</a></div>
           <div class="card-body flush">${crm.upcoming.length ? html`<ul class="list-plain">${crm.upcoming.map((a) => {
-            const late = a.due_date && a.due_date < new Date().toISOString().slice(0, 10);
+            const late = a.due_date && a.due_date < today();
             return html`<li><a class="li-link" href="/crm/activities/${a.id}"><span class="t-dot" style="width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--slate-bg);color:var(--muted)">${icon(a.type === 'Meeting' ? 'users' : a.type === 'Email' ? 'mail' : a.type === 'Call' ? 'phone' : 'calendar', 'sm')}</span>
               <span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${a.subject}</b><span class="muted small ellipsis" style="display:block">${a.related_to || '—'}</span></span>
               <span class="small nowrap" style="color:${late ? 'var(--red)' : 'var(--muted)'};font-weight:650">${a.due_date ? fmt.date(a.due_date) : 'Tanpa tanggal'}</span></a></li>`;

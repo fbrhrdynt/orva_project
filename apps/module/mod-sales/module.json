@@ -107,7 +107,6 @@
       "version": "0.3.2.1",
       "date": "2026-11-29",
       "notes": [
-        "--fix",
         "Tombol aksi yang diblokir role dan kolom data sensitif yang disembunyikan tidak lagi ditampilkan."
       ]
     },
@@ -115,7 +114,6 @@
       "version": "0.3.2.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Kebijakan akses role: harga pokok produk dapat disembunyikan/hanya-lihat, aksi khusus (batal, posting, credit note, pembayaran) dapat diblokir per role, cakupan data quotation & order."
       ]
     },
@@ -123,7 +121,6 @@
       "version": "0.3.1.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Kontrak analytics untuk Dashboard Eksekutif (tren bulanan, KPI & peringkat)."
       ]
     },

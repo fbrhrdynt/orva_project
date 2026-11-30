@@ -798,7 +798,7 @@ export const contract = {
   /** Active employees (work data only) for pickers in other modules, e.g. asset custodians. */
   async activeEmployees(orgId, q = '', db = pool) {
     const { rows } = await db.query(
-      `SELECT e.id, e.full_name, e.employee_number, d.name AS department_name FROM hr.employees e LEFT JOIN hr.departments d ON d.id = e.department_id
+      `SELECT e.id, e.full_name, e.employee_number, e.user_id, d.name AS department_name FROM hr.employees e LEFT JOIN hr.departments d ON d.id = e.department_id
         WHERE e.organization_id = $1 AND e.status = 'active' AND ($2 = '' OR e.full_name ILIKE '%' || $2 || '%' OR e.employee_number ILIKE '%' || $2 || '%')
         ORDER BY lower(e.full_name) LIMIT 50`, [orgId, q]);
     return rows;

@@ -42,6 +42,7 @@ const DEFAULT_ACCOUNTS = [
   ['6-4000', 'Beban Jasa & Pembelian Non-Stok', 'expense', 'expense', 'purchase_expense', false],
   ['6-5000', 'Beban Penyusutan', 'expense', 'expense', 'depreciation_expense', false],
   ['6-5100', 'Beban Pemeliharaan & Perbaikan', 'expense', 'expense', 'maintenance_expense', false],
+  ['6-5200', 'Beban Kendaraan (BBM, Servis, Pajak)', 'expense', 'expense', 'vehicle_expense', false],
   ['6-8000', 'Beban Perjalanan & Klaim Karyawan', 'expense', 'expense', 'employee_expense', false],
   ['6-9000', 'Beban Operasional Lain', 'expense', 'expense', null, false],
   ['7-1000', 'Pendapatan Lain-lain', 'income', 'other_income', 'other_income', false],
@@ -388,6 +389,25 @@ Object.assign(handlers, {
       lines: [{ account: 'maintenance_expense', side: 'debit', amount: p.cost, description: p.title }, { account: ASSET_CREDIT[p.method], side: 'credit', amount: p.cost, partner_name: p.vendor || undefined }],
     });
   },
+});
+
+// -------------------------------------------------------------- fleet
+const FLEET_KIND = { fuel: 'BBM', service: 'Servis', document: 'Dokumen' };
+Object.assign(handlers, {
+  /** Vehicle running cost (fuel, service, documents): Dr vehicle expense / Cr bank, cash or other payables. */
+  async 'fleet.cost.recorded'(db, s, e) {
+    const p = e.payload;
+    if (!(p.amount > 0) || !['bank', 'cash', 'payable'].includes(p.method)) return;
+    // Organizations whose chart lacks the vehicle account (code taken) book on maintenance expense.
+    await ensureDefaults(db, s.organization.id);
+    const has = await db.query(`SELECT 1 FROM finance.accounts WHERE organization_id = $1 AND system_key = 'vehicle_expense'`, [s.organization.id]);
+    await autoEntry(db, s, {
+      journal: p.method === 'bank' ? 'BANK' : p.method === 'cash' ? 'CASH' : 'MISC', date: p.date, reference: p.plate_number, description: `${FLEET_KIND[p.kind] || 'Biaya'} kendaraan: ${p.description}`,
+      sourceModule: 'fleet', sourceType: `fleet_${p.kind}`, sourceId: p.source_id, sourceKey: `fleet.${p.kind}:${p.source_id}`, link: p.link,
+      lines: [{ account: has.rowCount ? 'vehicle_expense' : 'maintenance_expense', side: 'debit', amount: p.amount, description: p.description }, { account: ASSET_CREDIT[p.method], side: 'credit', amount: p.amount, partner_name: p.vendor || undefined }],
+    });
+  },
+  async 'fleet.cost.cancelled'(db, s, e) { await reverseBySource(db, s, `fleet.${e.payload.kind}:${e.payload.source_id}`, e.payload.reason); },
 });
 
 async function reverseBySource(db, s, sourceKey, reason) {

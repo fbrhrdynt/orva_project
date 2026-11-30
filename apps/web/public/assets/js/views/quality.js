@@ -1,6 +1,6 @@
 // Quality views: overview, checks (list, record), alerts / NCR (list,
 // detail with root cause & actions), control points.
-import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, busy, navigate, $, $$, freshView } from '../core.js';
+import { html, raw, render, icon, api, fmt, qs, toast, toastError, openDrawer, openModal, busy, navigate, $, $$, freshView, today } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, formFields, collect, validate, bindLookups, lookupFetcher, timeline, emptyState, errorState, loadingBlock } from '../components.js';
 import { registerNav, can } from '../shell.js';
 
@@ -120,7 +120,7 @@ export function alerts(el) {
       { label: 'NCR', render: (a) => html`<span class="primary-text">${a.title}</span><div class="secondary-text">${a.number}${a.check_number ? ' · dari ' + a.check_number : ''}</div>` },
       { label: 'Produk / mitra', render: (a) => html`${a.product_name || '—'}<div class="secondary-text">${a.partner_name || ''}</div>` },
       { label: 'Prioritas', render: (a) => badge(...PRIORITY[a.priority]) }, { label: 'Tahap', render: (a) => badge(...STAGE[a.stage]) },
-      { label: 'PIC', render: (a) => html`${a.assignee_name || '—'}${a.deadline ? html`<div class="secondary-text" style="${a.deadline < new Date().toISOString().slice(0, 10) && !['closed', 'cancelled'].includes(a.stage) ? 'color:var(--red)' : ''}">tenggat ${fmt.date(a.deadline)}</div>` : ''}` },
+      { label: 'PIC', render: (a) => html`${a.assignee_name || '—'}${a.deadline ? html`<div class="secondary-text" style="${a.deadline < today() && !['closed', 'cancelled'].includes(a.stage) ? 'color:var(--red)' : ''}">tenggat ${fmt.date(a.deadline)}</div>` : ''}` },
     ],
     fetch: (p, signal) => api('/api/quality/alerts' + qs(p), { signal }),
     rowLink: (a) => `/quality/alerts/${a.id}`,

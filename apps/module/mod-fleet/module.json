@@ -1,0 +1,56 @@
+{
+  "key": "fleet",
+  "name": "Fleet Management",
+  "description": "Kendaraan, pengemudi, BBM, servis & dokumen kendaraan",
+  "route": "/fleet",
+  "category": "supply_chain",
+  "icon": "car",
+  "color": "amber",
+  "order": 50,
+  "requires": [
+    "hr"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "scopes": [
+      {
+        "resource": "fleet.vehicles",
+        "label": "Kendaraan",
+        "hint": "Hanya kendaraan dengan pengemudi = pengguna ini (untuk role pengemudi)"
+      }
+    ],
+    "actions": [
+      {
+        "key": "fleet.vehicles.retire",
+        "label": "Pensiunkan kendaraan",
+        "hint": "Kendaraan dijual, rusak total atau dikembalikan",
+        "routes": [
+          "POST /vehicles/:id/actions/retire"
+        ]
+      },
+      {
+        "key": "fleet.fuel.cancel",
+        "label": "Batalkan pengisian BBM",
+        "hint": "Jurnal biaya BBM dibalik",
+        "routes": [
+          "POST /fuel/:id/cancel"
+        ]
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-11-30",
+      "notes": [
+        "Kendaraan dengan pengemudi dari HR, kepemilikan, data rangka/mesin, odometer.",
+        "Pengisian BBM dengan konsumsi km/liter antar isi penuh; validasi odometer dan kapasitas tangki.",
+        "Rencana servis berdasarkan kilometer dan/atau hari, order servis, kendaraan berstatus servis.",
+        "Dokumen kendaraan (STNK, pajak, KIR, asuransi, izin) dengan pengingat 30 hari dan perpanjangan.",
+        "Biaya BBM, servis dan dokumen dijurnal otomatis ke Finance (Beban Kendaraan); export CSV biaya.",
+        "Cakupan data per role: pengemudi hanya melihat kendaraannya sendiri."
+      ]
+    }
+  ]
+}

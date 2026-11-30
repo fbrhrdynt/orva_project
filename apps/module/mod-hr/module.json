@@ -9,7 +9,7 @@
   "order": 60,
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.2.2.1",
+  "version": "0.2.3.0",
   "access": {
     "actions": [
       {
@@ -63,10 +63,16 @@
   },
   "changelog": [
     {
+      "version": "0.2.3.0",
+      "date": "2026-11-30",
+      "notes": [
+        "Kontrak activeEmployees menyertakan akun pengguna karyawan (dipakai Fleet untuk pengemudi)."
+      ]
+    },
+    {
       "version": "0.2.2.1",
       "date": "2026-11-29",
       "notes": [
-        "--fix",
         "Tombol aksi yang diblokir role dan kolom data sensitif yang disembunyikan tidak lagi ditampilkan."
       ]
     },
@@ -74,7 +80,6 @@
       "version": "0.2.2.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Kebijakan akses role: data gaji & payroll dapat disembunyikan atau hanya-lihat (slip gaji sendiri tetap terlihat); konfirmasi, bayar & batal payroll dapat diblokir per role."
       ]
     },
@@ -82,7 +87,6 @@
       "version": "0.2.1.0",
       "date": "2026-11-29",
       "notes": [
-        "--improve",
         "Kontrak analytics untuk Dashboard Eksekutif (tren bulanan, KPI & peringkat)."
       ]
     },

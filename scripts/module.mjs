@@ -12,13 +12,14 @@
 // upgrade on start. A withdrawn version cannot be re-activated by deploying
 // it again: release a newer version instead.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { todayIso } from '../apps/platform/lib/dates.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifests, validateManifest, compareVersions, VERSION_RE, KEY_RE, RESERVED_ROUTES } from '../apps/platform/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = (...p) => path.join(root, ...p);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const die = (msg) => { console.error(`✗ ${msg}`); process.exit(1); };
 const [cmd, ...args] = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -43,8 +44,9 @@ function check() {
 }
 
 function release() {
-  const [key, ver, ...notes] = args;
+  // Read the bump flag first: flag() removes it from args, so it is never taken as a note.
   const bump = flag('fix') ? 3 : flag('improve') ? 2 : flag('feature') ? 1 : 0;
+  const [key, ver, ...notes] = args;
   if (!key) die('pakai: module:release -- <key> <versi | --fix | --improve | --feature> "catatan" ...');
   const file = rel(`apps/module/mod-${key}/module.json`);
   if (!existsSync(file)) die(`modul ${key} tidak ditemukan`);

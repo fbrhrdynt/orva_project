@@ -136,7 +136,8 @@ export const fmt = {
   month(v) { const [y, m] = String(v).split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(locale, { month: 'short', year: '2-digit' }); },
   initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); },
 };
-export const today = () => new Date().toISOString().slice(0, 10);
+// Local calendar date (not UTC: between 00:00 and 07:00 WIB the UTC date is still yesterday).
+export const today = () => new Date().toLocaleDateString('en-CA');
 
 // ------------------------------------------------------------ API client
 export class ApiError extends Error { constructor(status, message, details) { super(message); this.status = status; this.details = details; } }
