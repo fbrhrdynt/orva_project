@@ -14,9 +14,9 @@ export const contract = {
    * Create a draft customer invoice on behalf of another module (e.g. project
    * billing). The draft is reviewed and posted in Sales as usual; Sales
    * publishes sales.invoice.posted / sales.invoice.cancelled for it.
-   * lines: [{ description, quantity, uom_name, unit_price, tax_id }]
+   * lines: [{ product_id?, description, quantity, unit_price, tax_id }]; due_days sets the due date.
    */
-  async createDraftInvoice(client, session, { customer_id, lines, notes = '', invoice_date = null, source_label = '' }) {
+  async createDraftInvoice(client, session, { customer_id, lines, notes = '', invoice_date = null, source_label = '', due_days = 0 }) {
     const orgId = session.organization.id;
     const enabled = await client.query(
       `SELECT 1 FROM core.organization_modules om JOIN core.modules m USING (module_key)
@@ -27,16 +27,24 @@ export const contract = {
     const { lines: priced, totals } = await priceLines(client, orgId, lines);
     const settings = await salesSettings(orgId, client);
     const date = dateValue(invoice_date, { label: 'Tanggal invoice' }) || todayIso();
+    const dueDays = Math.min(365, Math.max(0, Number.parseInt(due_days, 10) || 0));
+    const due = new Date(date + 'T00:00:00Z'); due.setUTCDate(due.getUTCDate() + dueDays);
     const { rows } = await client.query(
       `INSERT INTO sales.invoices(organization_id, customer_id, customer_name, customer_email, customer_address, invoice_date, due_date, currency,
          notes, amount_untaxed, amount_discount, amount_tax, amount_total, amount_residual, created_by, updated_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$12,$13,$13) RETURNING id, currency, amount_total`,
+       VALUES ($1,$2,$3,$4,$5,$6,$14,$7,$8,$9,$10,$11,$12,$12,$13,$13) RETURNING id, currency, amount_total`,
       [orgId, customer.customer_id, customer.customer_name, customer.customer_email, customer.customer_address, date, settings.currency,
-        text(notes, { label: 'Catatan', max: 5000 }), totals.amount_untaxed, totals.amount_discount, totals.amount_tax, totals.amount_total, session.user.id]);
+        text(notes, { label: 'Catatan', max: 5000 }), totals.amount_untaxed, totals.amount_discount, totals.amount_tax, totals.amount_total, session.user.id, due.toISOString().slice(0, 10)]);
     await replaceLines(client, 'invoice_lines', rows[0].id, priced);
     await logDocEvent(client, session, 'invoice', rows[0].id, 'created', `Invoice draft dibuat dari ${source_label || 'modul lain'}`);
     await audit(client, session, { action: 'CREATE', resourceType: 'sales.invoice', resourceId: rows[0].id, summary: `Draft invoice from ${source_label || 'another module'}`, metadata: { amount_total: Number(totals.amount_total) }, moduleKey: MODULE });
     return { id: rows[0].id, currency: rows[0].currency, amount_total: Number(rows[0].amount_total), link: `/sales/invoices/${rows[0].id}` };
+  },
+  /** Status of invoices created on behalf of another module: number, status, payment state, totals. */
+  async invoiceStates(orgId, ids, db = pool) {
+    if (!ids.length) return [];
+    const { rows } = await db.query(`SELECT id, number, status, payment_state, invoice_date, due_date, amount_total, amount_residual, currency FROM sales.invoices WHERE organization_id = $1 AND id = ANY($2::uuid[])`, [orgId, ids]);
+    return rows;
   },
   /** Products by id (any status). */
   async getProducts(orgId, ids, db = pool) {

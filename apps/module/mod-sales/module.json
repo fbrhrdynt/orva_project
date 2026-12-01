@@ -11,7 +11,7 @@
     "crm"
   ],
   "entry": "api/module.mjs",
-  "version": "0.3.2.1",
+  "version": "0.3.3.0",
   "access": {
     "scopes": [
       {
@@ -103,6 +103,13 @@
     ]
   },
   "changelog": [
+    {
+      "version": "0.3.3.0",
+      "date": "2026-12-01",
+      "notes": [
+        "Kontrak: invoice draft dengan jatuh tempo (due_days) dan status invoice untuk modul lain (dipakai Subscriptions & Rental)."
+      ]
+    },
     {
       "version": "0.3.2.1",
       "date": "2026-11-29",

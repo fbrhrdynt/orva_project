@@ -39,7 +39,7 @@ test('access: catalog and role editor round trip', async () => {
   assert.deepEqual(cat.actions, ['read', 'create', 'update', 'delete', 'export', 'approve']);
   const sales = cat.modules.find((m) => m.module_key === 'sales');
   assert.ok(sales.enabled && sales.actions.some((a) => a.key === 'sales.invoices.cancel') && sales.fields.some((f) => f.key === 'sales.cost_price') && sales.scopes.length === 2);
-  assert.ok(!cat.modules.some((m) => m.module_key === 'subscriptions'), 'coming-soon modules are not listed');
+  assert.ok(!cat.modules.some((m) => m.module_key === 'documents'), 'coming-soon modules are not listed');
   const perms = ['sales', 'inventory', 'analytics'].flatMap((m) => [`${m}.read`, `${m}.create`, `${m}.update`]).concat(['hr.read', 'hr.approve']);
   const r = await owner.post('/api/admin/roles', { organization_id: fx.orgs.B, name: 'Gudang Terbatas', code: `gudang_${fx.tag}`, permissions: perms });
   assert.equal(r.status, 201, JSON.stringify(r.data));

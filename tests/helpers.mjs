@@ -62,7 +62,7 @@ export async function createFixture() {
     orgs[name] = rows[0].id;
     await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'crm', true), ($1, 'sales', true)`, [orgs[name]]);
     // Org B also runs Inventory (integrated flow); org A tests Sales on its own.
-    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true), ($1, 'service', true), ($1, 'manufacturing', true), ($1, 'quality', true), ($1, 'analytics', true), ($1, 'fleet', true)`, [orgs[name]]);
+    if (name === 'B') await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, 'inventory', true), ($1, 'procurement', true), ($1, 'finance', true), ($1, 'hr', true), ($1, 'projects', true), ($1, 'assets', true), ($1, 'service', true), ($1, 'manufacturing', true), ($1, 'quality', true), ($1, 'analytics', true), ($1, 'fleet', true), ($1, 'subscriptions', true)`, [orgs[name]]);
     // Minimal CRM configuration so the pipeline has stages and lost reasons.
     await pool.query(
       `INSERT INTO crm.records(organization_id, record_type, data) VALUES
@@ -80,7 +80,7 @@ export async function createFixture() {
   };
   await mk('adminA', orgs.A, 'admin', []);
   await mk('memberA', orgs.A, 'member', ['crm', 'sales']);
-  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets', 'service', 'manufacturing', 'quality', 'analytics', 'fleet']);
+  await mk('memberB', orgs.B, 'member', ['crm', 'sales', 'inventory', 'procurement', 'finance', 'hr', 'projects', 'assets', 'service', 'manufacturing', 'quality', 'analytics', 'fleet', 'subscriptions']);
   await mk('devB', orgs.B, 'member', ['projects']);
   await mk('crmOnlyA', orgs.A, 'member', ['crm']);
   await mk('adminB', orgs.B, 'admin', []);
@@ -102,6 +102,8 @@ export async function createFixture() {
       await pool.query(`DELETE FROM service.tickets WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM core.email_outbox WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM fleet.vehicles WHERE organization_id = ANY($1)`, [ids]);
+      await pool.query(`DELETE FROM subscriptions.subscriptions WHERE organization_id = ANY($1)`, [ids]);
+      await pool.query(`DELETE FROM subscriptions.rentals WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.assets WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM assets.categories WHERE organization_id = ANY($1)`, [ids]);
       await pool.query(`DELETE FROM projects.timesheets WHERE organization_id = ANY($1)`, [ids]);

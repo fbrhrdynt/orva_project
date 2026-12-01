@@ -1,0 +1,68 @@
+{
+  "key": "subscriptions",
+  "name": "Subscriptions & Rental",
+  "description": "Langganan berulang (MRR), invoice otomatis & penyewaan barang",
+  "route": "/subscriptions",
+  "category": "sales_customers",
+  "icon": "repeat",
+  "color": "teal",
+  "order": 40,
+  "requires": [
+    "crm",
+    "sales"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "scopes": [
+      {
+        "resource": "subscriptions.subscriptions",
+        "label": "Langganan",
+        "hint": "Berdasarkan salesperson"
+      },
+      {
+        "resource": "subscriptions.rentals",
+        "label": "Order rental",
+        "hint": "Berdasarkan salesperson"
+      }
+    ],
+    "actions": [
+      {
+        "key": "subscriptions.subscriptions.bill",
+        "label": "Tagih langganan sekarang",
+        "hint": "Membuat invoice draft periode berikutnya di Sales",
+        "routes": [
+          "POST /subscriptions/:id/actions/bill",
+          "POST /billing/run"
+        ]
+      },
+      {
+        "key": "subscriptions.subscriptions.cancel",
+        "label": "Hentikan langganan",
+        "routes": [
+          "POST /subscriptions/:id/actions/cancel"
+        ]
+      },
+      {
+        "key": "subscriptions.rentals.cancel",
+        "label": "Batalkan order rental",
+        "routes": [
+          "POST /rentals/:id/actions/cancel"
+        ]
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-01",
+      "notes": [
+        "Paket langganan (bulanan, 3/6 bulanan, tahunan) dan langganan per customer dengan baris produk/jasa.",
+        "Invoice berulang otomatis di muka: draft invoice di Sales setiap awal periode (tugas per jam) atau Tagih sekarang; kontrak berjangka diprorata.",
+        "Jeda, lanjutkan & hentikan langganan; invoice yang dibatalkan di Sales ditagih ulang. MRR, ARR & churn.",
+        "Rental: produk sewaan dengan jumlah unit & tarif harian/mingguan/bulanan, cek ketersediaan, serah terima, pengembalian, denda keterlambatan, deposit.",
+        "Kalender ketersediaan unit rental; analytics MRR & pendapatan rental."
+      ]
+    }
+  ]
+}
