@@ -1,0 +1,66 @@
+{
+  "key": "marketing",
+  "name": "Marketing",
+  "description": "Audiens, kampanye email, pelacakan buka/klik & berhenti berlangganan",
+  "route": "/marketing",
+  "category": "sales_customers",
+  "icon": "megaphone",
+  "color": "teal",
+  "order": 50,
+  "requires": [
+    "crm"
+  ],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "actions": [
+      {
+        "key": "marketing.campaigns.send",
+        "label": "Kirim / jadwalkan kampanye email",
+        "hint": "Email massal ke audiens",
+        "routes": [
+          "POST /campaigns/:id/actions/send",
+          "POST /campaigns/:id/actions/schedule"
+        ]
+      },
+      {
+        "key": "marketing.contacts.import",
+        "label": "Impor kontak (CSV / CRM)",
+        "routes": [
+          "POST /contacts/import"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "key": "marketing.contact_email",
+        "label": "Alamat email audiens",
+        "hint": "Email kontak di daftar audiens dan penerima kampanye",
+        "policies": [
+          "visible",
+          "hidden"
+        ],
+        "mask": [
+          "email"
+        ],
+        "paths": [
+          "/contacts*",
+          "/campaigns/:id"
+        ]
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-03",
+      "notes": [
+        "Audiens: kontak dengan status berlangganan, daftar (list), impor dari CRM atau tempel CSV dengan catatan persetujuan.",
+        "Kampanye email dengan format sederhana (judul, poin, tebal, tautan, tombol) dan personalisasi {{first_name}}, {{company}}; pratinjau & kirim tes.",
+        "Kirim sekarang atau jadwalkan lewat SMTP organisasi; setiap penerima mendapat email pribadi.",
+        "Pelacakan buka & klik per tautan, berhenti berlangganan satu klik (List-Unsubscribe) dan halaman konfirmasi.",
+        "Analytics, KPI dashboard & pencarian kampanye."
+      ]
+    }
+  ]
+}

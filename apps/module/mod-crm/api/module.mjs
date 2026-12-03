@@ -696,6 +696,18 @@ export const contract = {
         ORDER BY lower(data->>'name') LIMIT $3`, [orgId, q, limit]);
     return rows.map((r) => customerSnapshot(r.id, r.data));
   },
+  /** People with an email address (customers, contacts, leads) for marketing audiences. A customer is a company: its name is returned as company, not as a person's name. */
+  async emailAudience(orgId, entities = ['customers', 'contacts', 'leads'], db = pool) {
+    const allowed = entities.filter((e) => ['customers', 'contacts', 'leads'].includes(e));
+    if (!allowed.length) return [];
+    const { rows } = await db.query(
+      `SELECT r.id, r.record_type, CASE WHEN r.record_type = 'customers' THEN '' ELSE r.data->>'name' END AS name, lower(trim(r.data->>'email')) AS email,
+              COALESCE(NULLIF(r.data->>'company', ''), c.data->>'name', CASE WHEN r.record_type = 'customers' THEN r.data->>'name' END, '') AS company
+         FROM crm.records r LEFT JOIN crm.records c ON c.id::text = r.data->>'company_id' AND c.organization_id = r.organization_id
+        WHERE r.organization_id = $1 AND r.record_type = ANY($2::text[]) AND r.archived_at IS NULL AND COALESCE(trim(r.data->>'email'), '') <> ''
+        ORDER BY r.created_at LIMIT 20000`, [orgId, allowed]);
+    return rows;
+  },
   async getCustomer(orgId, id, db = pool) {
     if (!isUuid(id)) return null;
     const r = await lookupRecord(db, orgId, id, ['customers']);

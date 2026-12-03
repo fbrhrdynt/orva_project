@@ -42,12 +42,14 @@ const addr = (email, name) => (name ? `${encWord(name.replace(/["\r\n]/g, ''))} 
 const b64lines = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
 const clean = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
 
-export function buildMessage({ from, fromName, to, cc = [], replyTo, subject, text, html, messageId, inReplyTo, references }) {
+export function buildMessage({ from, fromName, to, cc = [], replyTo, subject, text, html, messageId, inReplyTo, references, listUnsubscribe }) {
   const boundary = `orva-${randomBytes(12).toString('hex')}`;
   const headers = [
     `From: ${addr(from, fromName)}`, `To: ${to.map((t) => addr(t)).join(', ')}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []),
     ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${encWord(clean(subject))}`, `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: ${messageId}`, ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`] : []), ...(references ? [`References: ${references}`] : []),
+    // Bulk mail (marketing): RFC 8058 one-click unsubscribe, required by Gmail and Yahoo for bulk senders.
+    ...(listUnsubscribe ? [`List-Unsubscribe: <${clean(listUnsubscribe)}>`, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click', 'Precedence: bulk'] : []),
     'MIME-Version: 1.0', 'X-Mailer: ORVA', `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
   const parts = [`--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64lines(text || '')}`];
@@ -112,16 +114,16 @@ export function smtpSend(server, { from, to, raw, timeoutMs = 20000 }) {
 // ------------------------------------------------------------------ outbox
 /**
  * Queue an email (inside the caller's transaction). Returns the outbox id.
- * opts: { module, refType, refId, to, cc, subject, text, html, replyTo, messageId, inReplyTo, references }
+ * opts: { module, refType, refId, to, cc, subject, text, html, replyTo, messageId, inReplyTo, references, listUnsubscribe }
  */
 export async function enqueueEmail(client, session, opts) {
   const to = [].concat(opts.to).filter(Boolean);
   if (!to.length || to.some((t) => !isEmail(t))) throw Object.assign(new Error('Alamat email penerima tidak valid.'), { status: 422 });
   const messageId = opts.messageId || `<${randomBytes(12).toString('hex')}.${Date.now()}@orva>`;
   const { rows } = await client.query(
-    `INSERT INTO core.email_outbox(organization_id, module_key, reference_type, reference_id, to_emails, cc_emails, reply_to, subject, text_body, html_body, message_id, in_reply_to, ref_headers, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
-    [session.organization.id, opts.module, opts.refType || '', opts.refId || null, to, (opts.cc || []).filter(isEmail), opts.replyTo || '', String(opts.subject).slice(0, 300), opts.text || '', opts.html || '', messageId, opts.inReplyTo || '', opts.references || '', session.user.id]);
+    `INSERT INTO core.email_outbox(organization_id, module_key, reference_type, reference_id, to_emails, cc_emails, reply_to, subject, text_body, html_body, message_id, in_reply_to, ref_headers, created_by, list_unsubscribe)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+    [session.organization.id, opts.module, opts.refType || '', opts.refId || null, to, (opts.cc || []).filter(isEmail), opts.replyTo || '', String(opts.subject).slice(0, 300), opts.text || '', opts.html || '', messageId, opts.inReplyTo || '', opts.references || '', session.user.id, opts.listUnsubscribe || '']);
   setTimeout(kickOutbox, 200).unref?.();
   return rows[0].id;
 }
@@ -151,7 +153,7 @@ export async function kickOutbox() {
         let lastErr;
         for (const srv of servers) {
           try {
-            const raw = buildMessage({ from: srv.from_email, fromName: org.name, to: m.to_emails, cc: m.cc_emails, replyTo: m.reply_to || undefined, subject: m.subject, text: m.text_body, html: m.html_body, messageId: m.message_id, inReplyTo: m.in_reply_to || undefined, references: m.ref_headers || undefined });
+            const raw = buildMessage({ from: srv.from_email, fromName: org.name, to: m.to_emails, cc: m.cc_emails, replyTo: m.reply_to || undefined, subject: m.subject, text: m.text_body, html: m.html_body, messageId: m.message_id, inReplyTo: m.in_reply_to || undefined, references: m.ref_headers || undefined, listUnsubscribe: m.list_unsubscribe || undefined });
             const reply = await smtpSend(srv, { from: srv.from_email, to: [...m.to_emails, ...m.cc_emails], raw });
             await pool.query(`UPDATE core.email_outbox SET status = 'sent', sent_at = now(), smtp_server_id = $2, last_error = '', server_reply = $3, updated_at = now() WHERE id = $1`, [m.id, srv.id, reply.slice(0, 500)]);
             lastErr = null; break;

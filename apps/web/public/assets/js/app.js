@@ -20,6 +20,7 @@ import * as analytics from './views/analytics.js';
 import * as fleet from './views/fleet.js';
 import * as subscriptions from './views/subscriptions.js';
 import * as documents from './views/documents.js';
+import * as marketing from './views/marketing.js';
 // @modules:imports (scripts/new-module.mjs adds module views above this line)
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
@@ -74,6 +75,7 @@ analytics.routes(route, guard);
 fleet.routes(route, guard);
 subscriptions.routes(route, guard);
 documents.routes(route, guard);
+marketing.routes(route, guard);
 // @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
 let renderSeq = 0;

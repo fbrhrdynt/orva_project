@@ -39,7 +39,13 @@ test('access: catalog and role editor round trip', async () => {
   assert.deepEqual(cat.actions, ['read', 'create', 'update', 'delete', 'export', 'approve']);
   const sales = cat.modules.find((m) => m.module_key === 'sales');
   assert.ok(sales.enabled && sales.actions.some((a) => a.key === 'sales.invoices.cancel') && sales.fields.some((f) => f.key === 'sales.cost_price') && sales.scopes.length === 2);
-  assert.ok(!cat.modules.some((m) => m.module_key === 'marketing'), 'coming-soon modules are not listed');
+  // A disabled module is not offered in the role editor.
+  await pool.query(`UPDATE core.modules SET status = 'disabled' WHERE module_key = 'quality'`);
+  try {
+    const cat2 = (await owner.get(`/api/admin/access-catalog?organization_id=${fx.orgs.B}`)).data.data;
+    assert.ok(!cat2.modules.some((m) => m.module_key === 'quality'), 'disabled modules are not listed');
+    assert.ok(cat.modules.some((m) => m.module_key === 'quality'));
+  } finally { await pool.query(`UPDATE core.modules SET status = 'available' WHERE module_key = 'quality'`); }
   const perms = ['sales', 'inventory', 'analytics'].flatMap((m) => [`${m}.read`, `${m}.create`, `${m}.update`]).concat(['hr.read', 'hr.approve']);
   const r = await owner.post('/api/admin/roles', { organization_id: fx.orgs.B, name: 'Gudang Terbatas', code: `gudang_${fx.tag}`, permissions: perms });
   assert.equal(r.status, 201, JSON.stringify(r.data));

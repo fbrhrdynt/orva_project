@@ -81,4 +81,9 @@ curl -fsS "http://127.0.0.1:$PORT/healthz"; echo
 [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/crm")" == "302" ]]
 [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/console/me")" == "401" ]]
 systemctl is-active --quiet "$SERVICE"
+# Keep only the newest backups of successful deploys (database dumps and source bundles).
+KEEP_BACKUPS="${ORVA_KEEP_BACKUPS:-3}"
+for pattern in 'orva-predeploy-*.dump' 'orva-src-*.bundle'; do
+  find "$BACKUP_DIR" -maxdepth 1 -type f -name "$pattern" -printf '%T@ %p\n' | sort -rn | tail -n +"$((KEEP_BACKUPS + 1))" | cut -d' ' -f2- | xargs -r -d '\n' rm -f --
+done
 echo "[OK] ORVA $(sudo -u "$APP_USER" git -C "$APP_DIR" rev-parse --short HEAD) aktif. Backup: $DB_BACKUP"
