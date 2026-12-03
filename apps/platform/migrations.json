@@ -36,6 +36,7 @@
     "module/mod-quality/migrations/100_quality_foundation.sql",
     "module/mod-analytics/migrations/100_analytics_foundation.sql",
     "module/mod-fleet/migrations/100_fleet_foundation.sql",
-    "module/mod-subscriptions/migrations/100_subscriptions_foundation.sql"
+    "module/mod-subscriptions/migrations/100_subscriptions_foundation.sql",
+    "module/mod-documents/migrations/100_documents_foundation.sql"
   ]
 }

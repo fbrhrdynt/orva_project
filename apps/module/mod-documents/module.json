@@ -1,0 +1,52 @@
+{
+  "key": "documents",
+  "name": "Documents",
+  "description": "Arsip dokumen, versi, persetujuan & masa berlaku",
+  "route": "/documents",
+  "category": "projects",
+  "icon": "file",
+  "color": "violet",
+  "order": 20,
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "scopes": [
+      {
+        "resource": "documents.documents",
+        "label": "Dokumen",
+        "hint": "Hanya dokumen milik pengguna (dan yang perlu ia setujui)"
+      }
+    ],
+    "actions": [
+      {
+        "key": "documents.documents.archive",
+        "label": "Arsipkan / pulihkan dokumen",
+        "routes": [
+          "POST /documents/:id/actions/archive",
+          "POST /documents/:id/actions/restore"
+        ]
+      },
+      {
+        "key": "documents.documents.download",
+        "label": "Unduh file dokumen",
+        "hint": "Bila diblokir, file tetap dapat dilihat di browser (PDF/gambar) tetapi tidak diunduh",
+        "routes": [
+          "GET /documents/:id/versions/:version/file"
+        ]
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-03",
+      "notes": [
+        "Folder dan subfolder, termasuk folder terbatas yang hanya terlihat oleh anggotanya.",
+        "Dokumen dengan jenis, tag, pihak terkait, masa berlaku dan versi file (maks. 20 MB, SHA-256); pratinjau PDF/gambar di browser.",
+        "Alur persetujuan: semua harus setuju, cukup satu, atau berurutan; komentar; notifikasi; versi baru perlu disetujui ulang.",
+        "Pengingat masa berlaku 30 hari, arsip, riwayat akses & unduhan, pencarian dan analytics."
+      ]
+    }
+  ]
+}
