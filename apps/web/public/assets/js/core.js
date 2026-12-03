@@ -137,6 +137,11 @@ export const fmt = {
   initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); },
 };
 // Local calendar date (not UTC: between 00:00 and 07:00 WIB the UTC date is still yesterday).
+/** The user guide (PDF, built from docs/user-guide with npm run guide:build). */
+export const USER_GUIDE = { url: '/assets/docs/panduan-pengguna-orva.pdf', file: 'Panduan-Pengguna-ORVA.pdf' };
+/** Download the user guide. */
+export function downloadUserGuide() { const a = document.createElement('a'); a.href = USER_GUIDE.url; a.download = USER_GUIDE.file; document.body.appendChild(a); a.click(); a.remove(); }
+
 export const today = () => new Date().toLocaleDateString('en-CA');
 
 // ------------------------------------------------------------ API client

@@ -16,7 +16,8 @@
     "module:list": "node scripts/module.mjs list",
     "module:check": "node scripts/module.mjs check",
     "module:new": "node scripts/module.mjs new",
-    "module:release": "node scripts/module.mjs release"
+    "module:release": "node scripts/module.mjs release",
+    "guide:build": "node scripts/build-user-guide.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"

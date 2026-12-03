@@ -1,5 +1,5 @@
 // Console views: executive dashboard, applications, notifications.
-import { html, render, icon, api, fmt, $, today } from '../core.js';
+import { html, render, icon, api, fmt, $, today, USER_GUIDE } from '../core.js';
 import { pageHeader, kpiCard, formatKpi, barList, columnChart, statusBadge, emptyState, errorState, loadingBlock, moduleIcon } from '../components.js';
 import { state, launcherContent, bindLauncher, moduleMeta } from '../shell.js';
 
@@ -18,7 +18,7 @@ export async function dashboard(el) {
     crumbs: [{ label: 'Console' }, { label: 'Dashboard' }],
     title: `${greeting()}, ${first}`,
     description: `Ringkasan ${me.organization.name} dari modul yang dapat Anda akses.`,
-    actions: html`${me.modules.find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
+    actions: html`<a class="btn" href="${USER_GUIDE.url}" download="${USER_GUIDE.file}" title="Unduh panduan pengguna (PDF)">${icon('download', 'sm')} Panduan pengguna</a>${me.modules.find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
       ${me.modules.find((m) => m.module_key === 'sales')?.permissions.includes('create') ? html`<a class="btn primary" href="/sales/quotations/new">${icon('plus', 'sm')} Quotation baru</a>` : ''}`,
   })}<div data-dash>${loadingBlock()}</div></div>`);
   const box = $('[data-dash]', el);

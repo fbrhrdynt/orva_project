@@ -1,0 +1,461 @@
+<!doctype html>
+<!--
+  Panduan Pengguna ORVA: the source of the downloadable PDF
+  (apps/web/public/assets/docs/panduan-pengguna-orva.pdf).
+  Edit this file, then run: npm run guide:build
+-->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Panduan Pengguna ORVA</title>
+<style>
+  @font-face { font-family: Manrope; src: url('../../apps/web/public/assets/fonts/manrope-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; }
+  @font-face { font-family: Manrope; src: url('../../apps/web/public/assets/fonts/manrope-latin-ext-wght-normal.woff2') format('woff2'); font-weight: 200 800; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20CF; }
+  @page { size: A4; margin: 22mm 18mm 20mm; }
+  :root { --navy: #1A2334; --blue: #4263D6; --ink: #1A2334; --muted: #5b6b80; --line: #dfe5ee; --soft: #EEF2FF; --tint: #F4F6FA; }
+  * { box-sizing: border-box; }
+  html { font-family: Manrope, 'Segoe UI', Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.55; }
+  body { margin: 0; }
+  h1, h2, h3 { line-height: 1.25; color: var(--navy); }
+  h2 { font-size: 17pt; margin: 0 0 8pt; padding-bottom: 6pt; border-bottom: 2pt solid var(--blue); break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 16pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 8pt; }
+  ol, ul { margin: 0 0 10pt; padding-left: 18pt; }
+  li { margin: 2pt 0; }
+  li > ul { margin: 3pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 9.5pt; break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; background: var(--navy); color: #fff; font-weight: 700; padding: 5pt 7pt; }
+  td { padding: 5pt 7pt; border-bottom: 0.6pt solid var(--line); vertical-align: top; }
+  tr:nth-child(even) td { background: #fafbfd; }
+  code { font-family: 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 9pt; background: var(--tint); border: 0.5pt solid var(--line); border-radius: 3pt; padding: 0 3pt; }
+  .menu { color: var(--muted); font-size: 9.5pt; margin-bottom: 4pt; }
+  .menu b { color: var(--ink); }
+  .note { background: var(--soft); border-left: 3pt solid var(--blue); padding: 7pt 10pt; border-radius: 4pt; margin: 8pt 0 12pt; font-size: 9.8pt; }
+  .chapter { break-before: page; }
+  figure { margin: 8pt 0 6pt; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 4pt; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .band { background: var(--navy); color: #fff; border-radius: 10pt; padding: 34pt 30pt; }
+  .cover .logo { font-size: 30pt; font-weight: 800; letter-spacing: -1pt; }
+  .cover .logo span { color: #7f9cff; }
+  .cover h1 { color: #fff; font-size: 30pt; margin: 46pt 0 6pt; }
+  .cover .sub { color: #c9d4ea; font-size: 12pt; margin: 0; }
+  .cover .meta { color: var(--muted); font-size: 10pt; }
+  .toc { columns: 2; column-gap: 24pt; padding-left: 16pt; margin-top: 10pt; }
+  .toc li { break-inside: avoid; }
+  .modules td:first-child { white-space: nowrap; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="band">
+    <div class="logo">orva<span>.</span></div>
+    <h1>Panduan Pengguna</h1>
+    <p class="sub">Alur kerja, menu dan langkah penggunaan setiap modul ORVA ERP</p>
+  </div>
+  <div>
+    <p><b>Untuk siapa:</b> semua pengguna ORVA, dari staf sampai administrator perusahaan.</p>
+    <p><b>Isi:</b></p>
+    <ol class="toc">
+      <li>Pengantar dan konsep dasar</li>
+      <li>Memulai</li>
+      <li>Administrasi perusahaan</li>
+      <li>Alur bisnis utama</li>
+      <li>Penjualan dan rantai pasok</li>
+      <li>Produksi, mutu dan keuangan</li>
+      <li>SDM, proyek dan layanan</li>
+      <li>Aset, armada, langganan, dokumen, marketing, analytics</li>
+      <li>Tanya jawab, pemecahan masalah dan glosarium</li>
+    </ol>
+    <p class="meta">orva.febro.id · Platform 0.8.0.0 · Desember 2026</p>
+  </div>
+</section>
+
+<section class="chapter">
+<h2>1. Pengantar dan konsep dasar</h2>
+<p>ORVA adalah ERP modular di satu alamat, <b>orva.febro.id</b>: setiap perusahaan memakai modul yang diaktifkan untuknya, dan setiap pengguna hanya melihat modul serta data yang diizinkan role-nya.</p>
+<table>
+  <thead><tr><th>Konsep</th><th>Arti</th><th>Contoh</th></tr></thead>
+  <tbody>
+    <tr><td>Organisasi (perusahaan)</td><td>Satu entitas usaha dengan data, logo, mata uang dan modul sendiri. Data antar organisasi tidak tercampur.</td><td>LogiSource Digital</td></tr>
+    <tr><td>Modul</td><td>Aplikasi bisnis yang bisa diaktifkan per organisasi.</td><td>CRM, Sales, Inventory, Finance</td></tr>
+    <tr><td>Pengguna</td><td>Akun login. Satu pengguna bisa menjadi anggota beberapa organisasi.</td><td>budi@perusahaan.com</td></tr>
+    <tr><td>Akses modul</td><td>Daftar modul yang boleh dibuka seorang pengguna.</td><td>Sales dan CRM saja</td></tr>
+    <tr><td>Role</td><td>Kumpulan izin: Lihat, Buat, Ubah, Hapus, Export, Approve per modul, plus data sensitif, aksi khusus dan cakupan data.</td><td>Supervisor Gudang</td></tr>
+    <tr><td>Administrator organisasi</td><td>Pengguna dengan akses penuh ke semua modul organisasinya, tidak dibatasi role.</td><td>Pemilik usaha, manajer IT</td></tr>
+    <tr><td>Versi modul</td><td>Setiap modul punya versi sendiri (0.F.I.X) dan catatan rilis.</td><td>Sales 0.3.3.0</td></tr>
+  </tbody>
+</table>
+<h3>Modul yang tersedia</h3>
+<table class="modules">
+  <thead><tr><th>Kelompok</th><th>Modul</th><th>Kegunaan singkat</th></tr></thead>
+  <tbody>
+    <tr><td>Penjualan &amp; pelanggan</td><td>CRM</td><td>Leads, customer, kontak, opportunity, aktivitas</td></tr>
+    <tr><td></td><td>Sales</td><td>Quotation, sales order, pengiriman, invoice, pembayaran</td></tr>
+    <tr><td></td><td>Subscriptions &amp; Rental</td><td>Tagihan berulang (MRR) dan penyewaan barang</td></tr>
+    <tr><td></td><td>Marketing</td><td>Audiens, kampanye email, buka/klik, berhenti berlangganan</td></tr>
+    <tr><td></td><td>Service</td><td>Helpdesk tiket, SLA, balasan via email</td></tr>
+    <tr><td>Rantai pasok</td><td>Inventory</td><td>Gudang, lokasi, stok, penerimaan, pengiriman, stock opname</td></tr>
+    <tr><td></td><td>Procurement</td><td>Permintaan pembelian, RFQ/PO, tagihan supplier</td></tr>
+    <tr><td></td><td>Manufacturing</td><td>BOM, manufacturing order, work order</td></tr>
+    <tr><td></td><td>Quality</td><td>Titik kontrol, pemeriksaan mutu, NCR</td></tr>
+    <tr><td></td><td>Fleet</td><td>Kendaraan, BBM, servis, dokumen kendaraan</td></tr>
+    <tr><td>Keuangan &amp; aset</td><td>Finance</td><td>Bagan akun, jurnal, rekonsiliasi bank, laporan keuangan</td></tr>
+    <tr><td></td><td>Assets</td><td>Aset tetap, penyusutan, perawatan</td></tr>
+    <tr><td>SDM &amp; proyek</td><td>HR &amp; Payroll</td><td>Karyawan, cuti, absensi, klaim, payroll PPh 21 &amp; BPJS</td></tr>
+    <tr><td></td><td>Projects</td><td>Proyek, tugas, timesheet, penagihan proyek</td></tr>
+    <tr><td></td><td>Documents</td><td>Arsip dokumen, versi, persetujuan, masa berlaku</td></tr>
+    <tr><td>Analitik</td><td>Analytics</td><td>Dashboard eksekutif lintas modul</td></tr>
+  </tbody>
+</table>
+<p>Modul saling terhubung secara otomatis: invoice yang diposting di Sales langsung membuat jurnal di Finance, dan barang yang divalidasi di Inventory langsung memicu pemeriksaan di Quality. Data yang sama tidak perlu dimasukkan dua kali.</p>
+</section>
+
+<section class="chapter">
+<h2>2. Memulai</h2>
+<p>Setelah login, Anda masuk ke <b>Main Dashboard</b>; semua modul dibuka dari launcher aplikasi atau sidebar, dan semua data bisa dicari dari kotak pencarian di atas.</p>
+<h3>Login</h3>
+<ol>
+  <li>Buka orva.febro.id dan masukkan email serta password dari administrator.</li>
+  <li>Bila Anda anggota lebih dari satu perusahaan, pilih perusahaan dari menu profil (kanan atas) → ganti organisasi.</li>
+  <li>Keluar dari menu profil → Keluar. Sesi berakhir otomatis bila lama tidak aktif.</li>
+</ol>
+<h3>Bagian layar</h3>
+<table>
+  <thead><tr><th>Bagian</th><th>Letak</th><th>Fungsi</th></tr></thead>
+  <tbody>
+    <tr><td>Launcher aplikasi</td><td>Ikon kotak-kotak, kiri atas</td><td>Daftar semua modul yang boleh Anda buka; tandai bintang untuk favorit</td></tr>
+    <tr><td>Pencarian</td><td>Tengah atas (Ctrl K)</td><td>Cari customer, dokumen, produk, kendaraan, tiket, kampanye, menu</td></tr>
+    <tr><td>Beranda</td><td>Ikon rumah</td><td>Kembali ke Main Dashboard</td></tr>
+    <tr><td>Notifikasi</td><td>Ikon lonceng</td><td>Persetujuan yang menunggu, dokumen berakhir, slip gaji, tiket, dll.</td></tr>
+    <tr><td>Settings Center</td><td>Ikon roda gigi (khusus pemilik platform)</td><td>Administrasi perusahaan, pengguna, role, SMTP</td></tr>
+    <tr><td>Menu profil</td><td>Inisial nama, kanan atas</td><td>Profil perusahaan, panduan pengguna, ganti organisasi, keluar</td></tr>
+    <tr><td>Sidebar modul</td><td>Kiri</td><td>Menu modul yang sedang dibuka; di HP dibuka dengan ikon ☰</td></tr>
+  </tbody>
+</table>
+<p><b>Main Dashboard</b> menampilkan KPI dari setiap modul yang Anda akses, misalnya nilai persediaan, piutang, tiket terbuka, MRR, dokumen yang menunggu persetujuan Anda. Klik kartu KPI untuk langsung ke daftar terkait.</p>
+<h3>Pola yang sama di semua modul</h3>
+<ul>
+  <li><b>Daftar</b> (tabel): kotak cari, filter chip (Status), filter dropdown, urutkan kolom, halaman. Klik baris untuk membuka detail.</li>
+  <li><b>Detail dokumen</b>: nomor otomatis (mis. SQ/2026/00001), status di kanan atas, tombol aksi sesuai status, tab Riwayat berisi siapa melakukan apa dan kapan.</li>
+  <li><b>Status dokumen</b> mengalir satu arah (Draft → Dikonfirmasi → Selesai). Dokumen yang sudah diposting tidak diubah; koreksi lewat pembatalan, credit note atau jurnal pembalik.</li>
+  <li><b>Tombol yang tidak tampil</b> berarti role Anda tidak memiliki izinnya. Minta administrator bila perlu.</li>
+  <li><b>Tanggal</b> memakai zona waktu WIB, uang memakai mata uang dasar perusahaan (default IDR).</li>
+</ul>
+</section>
+
+<section class="chapter">
+<h2>3. Administrasi perusahaan</h2>
+<p>Sebelum tim mulai bekerja, administrator menyiapkan lima hal berurutan: profil perusahaan, modul, role, pengguna, lalu email (SMTP).</p>
+<ol>
+  <li><b>Profil &amp; logo perusahaan</b>: menu profil → Profil Perusahaan. Isi nama resmi, alamat, NPWP, rekening bank dan unggah logo (PNG/JPEG/WebP, maks. 512 KB). Data ini dipakai di kop quotation, invoice, PO, slip gaji dan email.</li>
+  <li><b>Modul</b>: Settings Center → Modules, aktifkan modul yang dipakai perusahaan. Registry Modul menampilkan versi dan catatan rilis setiap modul.</li>
+  <li><b>Role &amp; Permissions</b>: Settings Center → Roles &amp; Permissions → New Role. Editor role punya empat tab:
+    <ul>
+      <li><b>Akses Modul</b>: centang Lihat, Buat, Ubah, Hapus, Export, Approve per modul. Mencentang selain Lihat otomatis mencentang Lihat.</li>
+      <li><b>Data Sensitif</b>: Lihat &amp; ubah / Hanya lihat / Disembunyikan untuk harga pokok produk, nilai persediaan, gaji &amp; payroll, email audiens.</li>
+      <li><b>Aksi Khusus</b>: blokir tombol penting per role, misalnya batalkan SO, posting invoice, bayar payroll, lepas aset, kirim kampanye.</li>
+      <li><b>Cakupan Data</b>: Semua data perusahaan atau Hanya data sendiri (leads, opportunity, quotation, SO, kendaraan pengemudi, dokumen, langganan, rental).</li>
+    </ul>
+  </li>
+  <li><b>Pengguna</b>: Settings Center → Users → Add User. Isi nama, email, password awal (min. 14 karakter), pilih role dan centang modul yang boleh dibuka. Pengguna tanpa role memakai izin standar (Lihat, Buat, Ubah).</li>
+  <li><b>Email keluar (SMTP)</b>: Settings Center → Outgoing Mail. Tambahkan server SMTP dan alamat pengirim, lalu tes koneksi. Tanpa SMTP, email quotation/invoice, balasan helpdesk dan kampanye marketing tidak terkirim. Riwayat kiriman ada di Pengaturan → Log Email.</li>
+</ol>
+<p><b>Pengaturan lain di Settings Center</b>: mata uang &amp; kurs (Currencies &amp; Rates), pengaturan organisasi per modul (Organization Settings), dan jejak audit (Audit Trail) yang mencatat setiap perubahan administrasi.</p>
+<div class="note"><b>Tips keamanan</b>: beri role administrator hanya ke 1–2 orang. Untuk staf, buat role sesuai jabatan dan aktifkan Cakupan Data "Hanya data sendiri" untuk sales atau pengemudi.</div>
+</section>
+
+<section class="chapter">
+<h2>4. Alur bisnis utama</h2>
+<p>Setiap alur melintasi beberapa modul, tetapi data cukup dimasukkan sekali: customer, produk dan karyawan dipakai ulang sampai jurnal Finance terbentuk otomatis.</p>
+
+<h3>Order to cash (penjualan sampai uang masuk)</h3>
+<figure>
+<svg viewBox="0 0 760 364" role="img" aria-label="Satu penjualan mengalir dari CRM sampai jurnal Finance" font-family="Manrope, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa5b4"/></marker>
+    <marker id="a1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4263D6"/></marker>
+  </defs>
+  <text x="24" y="34" font-size="15" font-weight="700" fill="#1A2334">Satu penjualan mengalir dari CRM sampai jurnal Finance</text>
+  <g fill="none" stroke="#9aa5b4" stroke-width="1.25">
+    <path d="M176 104H192" marker-end="url(#a1)"/><path d="M352 104H368" marker-end="url(#a1)"/><path d="M528 104H544" marker-end="url(#a1)"/>
+    <path d="M624 132V186" marker-end="url(#a1)"/><path d="M544 214H528" marker-end="url(#a1)"/><path d="M368 214H352" marker-end="url(#a1)"/>
+  </g>
+  <g fill="none" stroke="#4263D6" stroke-width="1.25" stroke-dasharray="4 4">
+    <path d="M624 242V292" marker-end="url(#a1b)"/><path d="M448 242V292" marker-end="url(#a1b)"/><path d="M272 242V292" marker-end="url(#a1b)"/>
+  </g>
+  <g fill="#fff" stroke="#9aa5b4" stroke-width="1.25">
+    <rect x="16" y="76" width="160" height="56" rx="8"/><rect x="192" y="76" width="160" height="56" rx="8"/><rect x="368" y="76" width="160" height="56" rx="8"/><rect x="544" y="76" width="160" height="56" rx="8"/>
+    <rect x="544" y="186" width="160" height="56" rx="8"/><rect x="368" y="186" width="160" height="56" rx="8"/><rect x="192" y="186" width="160" height="56" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="96" y="100" font-weight="700" fill="#1A2334">Lead</text><text x="96" y="118" font-size="11.5" fill="#5b6b80">CRM</text>
+    <text x="272" y="100" font-weight="700" fill="#1A2334">Opportunity</text><text x="272" y="118" font-size="11.5" fill="#5b6b80">CRM · pipeline</text>
+    <text x="448" y="100" font-weight="700" fill="#1A2334">Quotation</text><text x="448" y="118" font-size="11.5" fill="#5b6b80">Sales · approval</text>
+    <text x="624" y="100" font-weight="700" fill="#1A2334">Sales Order</text><text x="624" y="118" font-size="11.5" fill="#5b6b80">Sales · konfirmasi</text>
+    <text x="624" y="210" font-weight="700" fill="#1A2334">Pengiriman</text><text x="624" y="228" font-size="11.5" fill="#5b6b80">Inventory · validasi</text>
+    <text x="448" y="210" font-weight="700" fill="#1A2334">Invoice</text><text x="448" y="228" font-size="11.5" fill="#5b6b80">Sales · posting</text>
+    <text x="272" y="210" font-weight="700" fill="#1A2334">Pembayaran</text><text x="272" y="228" font-size="11.5" fill="#5b6b80">Sales · bank / kas</text>
+  </g>
+  <rect x="24" y="292" width="712" height="48" rx="8" fill="#EEF2FF" stroke="#4263D6" stroke-width="2"/>
+  <text x="40" y="313" font-weight="700" fill="#1A2334">Finance: jurnal otomatis</text>
+  <text x="40" y="330" font-size="11.5" fill="#5b6b80">HPP &amp; persediaan · piutang &amp; pendapatan · kas / bank, tanpa input ulang</text>
+</svg>
+<figcaption>Baca dari kiri atas, lalu turun dan ke kiri. Garis putus-putus adalah jurnal yang dibuat otomatis di Finance; quotation dengan diskon di atas batas perlu persetujuan sebelum dikonfirmasi.</figcaption>
+</figure>
+
+<h3>Procure to pay (pembelian sampai pembayaran supplier)</h3>
+<figure>
+<svg viewBox="0 0 760 364" role="img" aria-label="Pembelian disetujui dulu, barang diperiksa mutu, lalu dibayar" font-family="Manrope, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa5b4"/></marker>
+    <marker id="a2b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4263D6"/></marker>
+  </defs>
+  <text x="24" y="34" font-size="15" font-weight="700" fill="#1A2334">Pembelian disetujui dulu, barang diperiksa mutu, lalu dibayar</text>
+  <g fill="none" stroke="#9aa5b4" stroke-width="1.25">
+    <path d="M176 104H192" marker-end="url(#a2)"/><path d="M352 104H368" marker-end="url(#a2)"/><path d="M528 104H544" marker-end="url(#a2)"/>
+    <path d="M624 132V186" marker-end="url(#a2)"/><path d="M544 214H528" marker-end="url(#a2)"/><path d="M368 214H352" marker-end="url(#a2)"/>
+  </g>
+  <g fill="none" stroke="#4263D6" stroke-width="1.25" stroke-dasharray="4 4">
+    <path d="M448 242V292" marker-end="url(#a2b)"/><path d="M272 242V292" marker-end="url(#a2b)"/>
+  </g>
+  <g fill="#fff" stroke="#9aa5b4" stroke-width="1.25">
+    <rect x="16" y="76" width="160" height="56" rx="8"/><rect x="192" y="76" width="160" height="56" rx="8"/><rect x="368" y="76" width="160" height="56" rx="8"/><rect x="544" y="76" width="160" height="56" rx="8"/>
+    <rect x="544" y="186" width="160" height="56" rx="8"/><rect x="368" y="186" width="160" height="56" rx="8"/><rect x="192" y="186" width="160" height="56" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="96" y="100" font-weight="700" fill="#1A2334">Kebutuhan</text><text x="96" y="118" font-size="11.5" fill="#5b6b80">stok minimum / staf</text>
+    <text x="272" y="100" font-weight="700" fill="#1A2334">Permintaan</text><text x="272" y="118" font-size="11.5" fill="#5b6b80">Procurement · atasan</text>
+    <text x="448" y="100" font-weight="700" fill="#1A2334">Purchase Order</text><text x="448" y="118" font-size="11.5" fill="#5b6b80">Procurement</text>
+    <text x="624" y="100" font-weight="700" fill="#1A2334">Penerimaan</text><text x="624" y="118" font-size="11.5" fill="#5b6b80">Inventory · validasi</text>
+    <text x="624" y="210" font-weight="700" fill="#1A2334">Pemeriksaan mutu</text><text x="624" y="228" font-size="11.5" fill="#5b6b80">Quality · gagal: NCR</text>
+    <text x="448" y="210" font-weight="700" fill="#1A2334">Tagihan supplier</text><text x="448" y="228" font-size="11.5" fill="#5b6b80">Procurement · posting</text>
+    <text x="272" y="210" font-weight="700" fill="#1A2334">Pembayaran</text><text x="272" y="228" font-size="11.5" fill="#5b6b80">Procurement · bank</text>
+  </g>
+  <rect x="24" y="292" width="712" height="48" rx="8" fill="#EEF2FF" stroke="#4263D6" stroke-width="2"/>
+  <text x="40" y="313" font-weight="700" fill="#1A2334">Finance: jurnal otomatis</text>
+  <text x="40" y="330" font-size="11.5" fill="#5b6b80">hutang usaha saat tagihan diposting · kas / bank saat dibayar</text>
+</svg>
+<figcaption>Permintaan dan PO bernilai besar butuh persetujuan; barang yang gagal pemeriksaan mutu otomatis membuat NCR untuk ditindaklanjuti.</figcaption>
+</figure>
+
+<h3>Produksi (make-to-order)</h3>
+<ol>
+  <li>Sales order dikonfirmasi untuk produk yang punya BOM → Manufacturing Order dibuat otomatis.</li>
+  <li>Supervisor produksi mengonfirmasi MO, operator menjalankan work order.</li>
+  <li><b>Produksi</b>: komponen keluar dari stok, produk jadi masuk stok dengan biayanya.</li>
+  <li>Quality memeriksa hasil produksi; produk lulus dikirim lewat pengiriman SO.</li>
+</ol>
+<h3>Hire to pay (karyawan sampai gaji dibayar)</h3>
+<ol>
+  <li>HR mendaftarkan karyawan dan data gajinya.</li>
+  <li>Karyawan mencatat absensi, cuti dan klaim dari menu Saya; atasan atau HR menyetujui.</li>
+  <li>Akhir bulan HR memproses payroll → Konfirmasi (jurnal beban gaji, PPh 21, BPJS) → Catat pembayaran.</li>
+  <li>Karyawan melihat slip gajinya di menu Saya.</li>
+</ol>
+<h3>Project to invoice (pekerjaan proyek sampai ditagih)</h3>
+<ol>
+  <li>Manajer membuat proyek, anggota dan tugas.</li>
+  <li>Anggota mengisi timesheet mingguan dan mengirimkannya.</li>
+  <li>Manajer menyetujui timesheet atau menandai milestone tercapai.</li>
+  <li><b>Tagih</b> → invoice draft di Sales → diposting dan dibayar seperti invoice biasa.</li>
+</ol>
+<h3>Langganan dan rental</h3>
+<ol>
+  <li><b>Langganan</b>: aktifkan → invoice draft otomatis tiap awal periode → Sales memposting → pembayaran.</li>
+  <li><b>Rental</b>: order sewa → Konfirmasi &amp; tagih (cek unit) → serahkan barang → catat pengembalian (denda bila terlambat).</li>
+</ol>
+</section>
+
+<section class="chapter">
+<h2>5. Panduan modul: penjualan dan rantai pasok</h2>
+<h3>CRM</h3>
+<p class="menu"><b>Menu:</b> Pipeline, Leads, Customers, Contacts, Opportunities, Activities, pengaturan (tahap pipeline, alasan kalah).</p>
+<ol>
+  <li>Catat calon pembeli di <b>Leads</b>; setelah memenuhi syarat, klik <b>Konversi</b> untuk menjadikannya customer, kontak dan opportunity.</li>
+  <li>Kelola peluang di <b>Pipeline</b> (kanban): geser kartu antar tahap; probabilitas mengikuti tahap.</li>
+  <li>Catat telepon, rapat, email di <b>Activities</b> dengan tanggal jatuh tempo; aktivitas terlambat muncul di dashboard.</li>
+  <li>Tandai opportunity <b>Menang</b> (lanjut ke quotation di Sales) atau <b>Kalah</b> dengan alasannya.</li>
+</ol>
+<h3>Sales</h3>
+<p class="menu"><b>Menu:</b> Quotations, Sales Orders, Invoices, Payments, Produk &amp; Jasa, pengaturan (pajak, termin, satuan).</p>
+<ol>
+  <li><b>Produk &amp; Jasa</b>: daftarkan SKU, harga jual, harga pokok, pajak default dan satuan.</li>
+  <li><b>Quotation</b>: pilih customer, tambah baris produk, diskon dan termin. Diskon di atas batas meminta <b>Ajukan persetujuan</b> ke pemegang izin Approve.</li>
+  <li><b>Kirim email</b> atau <b>Cetak/PDF</b>, lalu <b>Konfirmasi jadi SO</b> saat customer setuju. Quotation bisa direvisi, ditolak atau diduplikat.</li>
+  <li><b>Sales Order</b>: bila Inventory aktif, delivery order dibuat otomatis di Inventory; bila tidak, catat pengiriman manual.</li>
+  <li><b>Buat invoice</b> dari SO → periksa draft → <b>Posting invoice</b> (jurnal piutang otomatis di Finance).</li>
+  <li><b>Catat pembayaran</b> pada invoice (bank/kas, sebagian atau lunas). Retur atau koreksi lewat <b>Credit note</b>.</li>
+</ol>
+<h3>Inventory</h3>
+<p class="menu"><b>Menu:</b> Overview, Stok, Penerimaan, Pengiriman, Transfer internal, Penyesuaian (stock opname), Pergerakan stok, Gudang &amp; Lokasi.</p>
+<ol>
+  <li>Siapkan <b>Gudang</b> dan <b>Lokasi</b> (rak, area).</li>
+  <li><b>Penerimaan</b> barang: dari PO otomatis, atau manual dengan harga pokok. <b>Validasi</b> menambah stok dan menghitung harga pokok rata-rata bergerak.</li>
+  <li><b>Pengiriman</b> dari SO: tandai siap, isi jumlah dikirim, <b>Validasi</b>. Kirim sebagian membuat backorder.</li>
+  <li><b>Transfer</b> antar lokasi/gudang dan <b>Penyesuaian</b> hasil hitung fisik (validasi perlu izin Approve; selisih dijurnal di Finance).</li>
+  <li>Atur <b>stok minimum/maksimum</b> per produk; produk di bawah minimum ditandai "Pesan ulang" dan bisa dijadikan permintaan pembelian.</li>
+</ol>
+<h3>Procurement</h3>
+<p class="menu"><b>Menu:</b> Permintaan Pembelian, Purchase Orders, Tagihan Supplier, Pembayaran, Supplier.</p>
+<ol>
+  <li><b>Permintaan pembelian</b> (bisa dari stok minimum) → diajukan → disetujui atasan.</li>
+  <li>Buat <b>RFQ/PO</b> ke supplier → <b>Tandai terkirim</b> → <b>Konfirmasi</b>. PO di atas batas nilai perlu <b>Setujui PO</b>.</li>
+  <li>Barang datang: penerimaan di Inventory divalidasi (untuk jasa: <b>Terima jasa</b> di PO).</li>
+  <li><b>Buat tagihan</b> dari PO → <b>Posting tagihan</b> (hutang usaha di Finance) → <b>Catat pembayaran</b>. Koreksi lewat <b>Debit note</b>.</li>
+</ol>
+</section>
+
+<section class="chapter">
+<h2>6. Panduan modul: produksi, mutu dan keuangan</h2>
+<h3>Manufacturing</h3>
+<p class="menu"><b>Menu:</b> Overview, Manufacturing Orders, Bill of Materials, Work Center.</p>
+<ol>
+  <li>Daftarkan <b>Work Center</b> (mesin, lini, stasiun kerja).</li>
+  <li>Buat <b>BOM</b> per produk jadi: komponen, jumlah per unit, persentase susut, dan operasi per work center.</li>
+  <li>Buat <b>Manufacturing Order</b> (MO) manual, atau otomatis dari sales order untuk produk make-to-order.</li>
+  <li><b>Konfirmasi</b> MO → <b>Mulai</b> → jalankan work order (Mulai / Jeda / Selesai) → <b>Produksi</b>: komponen keluar dari stok dan produk jadi masuk stok dengan biayanya.</li>
+  <li>MO bisa dibatalkan oleh supervisor selama belum selesai.</li>
+</ol>
+<h3>Quality</h3>
+<p class="menu"><b>Menu:</b> Overview, Pemeriksaan, NCR / Peringatan Mutu, Titik Kontrol, Laporan.</p>
+<ol>
+  <li>Buat <b>Titik kontrol</b> per produk atau semua produk, saat penerimaan barang atau setelah produksi. Jenis: lulus/gagal, pengukuran dengan batas min–maks, atau checklist.</li>
+  <li><b>Pemeriksaan</b> dibuat otomatis saat penerimaan divalidasi atau MO selesai; pemeriksa mengisi hasil.</li>
+  <li>Hasil gagal otomatis membuat <b>NCR</b>: Baru → Investigasi (akar masalah) → Tindakan (korektif) → Ditutup oleh manajer mutu.</li>
+  <li><b>Laporan</b> menampilkan tingkat lulus per produk dan per supplier.</li>
+</ol>
+<h3>Finance</h3>
+<p class="menu"><b>Menu:</b> Overview, Jurnal, Bagan Akun, Rekonsiliasi Bank, Laporan (Neraca Saldo, Laba Rugi, Neraca, Buku Besar, Umur Piutang/Hutang), Kunci Periode.</p>
+<ul>
+  <li><b>Jurnal otomatis</b> dibuat dari modul lain: invoice &amp; pembayaran (Sales), tagihan &amp; pembayaran (Procurement), stok (Inventory), payroll (HR), aset &amp; penyusutan (Assets), biaya kendaraan (Fleet). Jurnal otomatis dikoreksi di modul sumbernya, bukan di Finance.</li>
+  <li><b>Jurnal manual</b>: Jurnal → Baru, isi debit/kredit seimbang → <b>Posting</b>. Koreksi dengan <b>Balik jurnal</b> (perlu Approve).</li>
+  <li><b>Rekonsiliasi bank</b>: pilih akun bank, centang mutasi yang muncul di rekening koran, isi referensi → <b>Tandai cocok</b>.</li>
+  <li><b>Tutup buku</b>: Kunci Periode sampai tanggal tertentu agar transaksi lama tidak berubah.</li>
+  <li><b>Laporan</b> bisa difilter periode dan diekspor.</li>
+</ul>
+</section>
+
+<section class="chapter">
+<h2>7. Panduan modul: SDM, proyek dan layanan</h2>
+<h3>HR &amp; Payroll</h3>
+<p class="menu"><b>Menu:</b> Saya (portal karyawan), Karyawan, Struktur (departemen, jabatan), Cuti, Absensi, Klaim Biaya, Hari Libur, Payroll (khusus HR).</p>
+<p><b>Untuk setiap karyawan (menu Saya)</b></p>
+<ol>
+  <li><b>Check-in / check-out</b> absensi harian.</li>
+  <li>Ajukan <b>cuti</b> (saldo terlihat) dan <b>klaim biaya</b> dengan bukti; status persetujuan terlihat di sini.</li>
+  <li>Lihat <b>slip gaji</b> setelah payroll dikonfirmasi.</li>
+</ol>
+<p><b>Untuk HR</b></p>
+<ol>
+  <li>Daftarkan <b>karyawan</b>, hubungkan ke akun login bila karyawan perlu portal.</li>
+  <li>Setujui atau tolak cuti dan klaim; klaim disetujui dicatat sebagai hutang klaim di Finance.</li>
+  <li>Payroll → <b>Data Gaji Karyawan</b>: gaji pokok, status PTKP, BPJS, komponen tetap (tunjangan, potongan).</li>
+  <li>Payroll → <b>Proses Payroll</b> → pilih periode → periksa slip (prorata, lembur, cuti tanpa upah, PPh 21 TER, BPJS) → <b>Hitung ulang</b> bila ada perubahan → <b>Konfirmasi</b> (jurnal beban gaji) → unduh <b>Daftar transfer</b> → <b>Catat pembayaran</b>.</li>
+</ol>
+<h3>Projects &amp; Timesheet</h3>
+<p class="menu"><b>Menu:</b> Overview, Proyek, Tugas (kanban), Timesheet, Persetujuan Timesheet, Penagihan.</p>
+<ol>
+  <li>Buat <b>proyek</b>: customer, manajer, jenis penagihan (per jam, milestone, atau tidak ditagih), anggaran jam.</li>
+  <li>Tambah <b>anggota</b> dan <b>tugas</b>; geser tugas di papan kanban.</li>
+  <li>Anggota mengisi <b>Timesheet</b> mingguan lalu <b>Kirim</b>. Operator tanpa akses Sales tetap bisa mengisi timesheet proyeknya.</li>
+  <li>Manajer/PMO <b>menyetujui</b> atau menolak entri.</li>
+  <li><b>Tagih</b>: jam yang disetujui atau milestone tercapai → invoice draft di Sales.</li>
+</ol>
+<h3>Service / Helpdesk</h3>
+<p class="menu"><b>Menu:</b> Overview, Tiket, Tiket Saya, Laporan, SLA &amp; Kategori.</p>
+<ol>
+  <li>Tiket masuk dari form agen atau dari <b>email pelanggan</b> (kotak masuk support dibaca otomatis tiap menit bila IMAP diatur di SLA &amp; Kategori).</li>
+  <li>Tiket mendapat target SLA (respons &amp; penyelesaian) sesuai prioritas; tiket hampir lewat SLA ditandai.</li>
+  <li>Agen <b>mengambil</b> tiket, membalas (balasan terkirim ke email pelanggan lewat SMTP) atau menulis catatan internal, dan mencatat waktu kerja.</li>
+  <li>Balasan pelanggan otomatis masuk ke tiket yang sama (dikenali dari nomor [TCK/…] di subjek).</li>
+  <li><b>Selesaikan</b> lalu <b>Tutup</b>; balasan pada tiket tertutup membuka tiket baru.</li>
+</ol>
+</section>
+
+<section class="chapter">
+<h2>8. Panduan modul: aset, armada, langganan, dokumen, marketing, analytics</h2>
+<h3>Assets (Aset Tetap)</h3>
+<p class="menu"><b>Menu:</b> Overview, Daftar Aset, Penyusutan, Jadwal &amp; Work Order, Kategori Aset.</p>
+<ol>
+  <li>Atur <b>Kategori</b> (metode dan masa manfaat, kelompok fiskal).</li>
+  <li><b>Aset baru</b>: harga perolehan, tanggal pakai, pemegang (karyawan), cara pencatatan (bank, kas, hutang, atau saldo awal untuk aset sebelum memakai ORVA) → <b>Konfirmasi</b> (jadwal penyusutan terbentuk, perolehan dijurnal).</li>
+  <li>Tiap bulan: Penyusutan → pilih bulan → <b>Posting penyusutan</b> (satu jurnal per bulan).</li>
+  <li><b>Perawatan</b>: rencana preventif berkala dan work order perbaikan beserta biayanya.</li>
+  <li><b>Lepas aset</b> (dijual atau dihapuskan): laba/rugi pelepasan dihitung otomatis. Cetak <b>label aset</b> untuk ditempel.</li>
+</ol>
+<h3>Fleet (Kendaraan)</h3>
+<p class="menu"><b>Menu:</b> Overview, Kendaraan, Pengisian BBM, Servis, Dokumen kendaraan.</p>
+<ol>
+  <li>Daftarkan <b>kendaraan</b> (nomor polisi, jenis, rangka/mesin, tangki) dan pilih <b>pengemudi</b> dari karyawan HR.</li>
+  <li><b>Catat BBM</b> setiap pengisian (liter, harga, odometer, isi penuh); konsumsi km/liter dihitung otomatis.</li>
+  <li>Buat <b>rencana servis</b> per km dan/atau hari (mis. ganti oli tiap 5.000 km atau 6 bulan); buat <b>order servis</b> saat jatuh tempo, tandai kendaraan "Di bengkel", lalu <b>Selesai</b> dengan biaya.</li>
+  <li>Catat <b>dokumen</b> (STNK, pajak, KIR, asuransi) dan masa berlakunya; notifikasi 30 hari sebelum berakhir; <b>Perpanjang</b> saat diperbarui.</li>
+  <li>Role pengemudi dengan cakupan "Hanya data sendiri" hanya melihat kendaraannya dan bisa mencatat BBM dari HP.</li>
+</ol>
+<h3>Subscriptions &amp; Rental</h3>
+<p class="menu"><b>Menu:</b> Overview, Langganan, Paket, Order rental, Ketersediaan unit, Produk rental.</p>
+<p><b>Langganan</b>: buat Paket (periode &amp; harga) → Langganan baru (customer, mulai, periode, baris) → <b>Aktifkan</b>. Invoice draft dibuat otomatis di Sales setiap awal periode; tombol <b>Tagih sekarang</b> untuk menagih manual. Gunakan <b>Jeda/Lanjutkan</b> dan <b>Hentikan</b> (berakhir di akhir periode yang sudah ditagih).</p>
+<p><b>Rental</b>: atur Produk rental (jumlah unit, tarif harian/mingguan/bulanan, deposit) → Order rental (customer, tanggal sewa, barang) → <b>Konfirmasi &amp; tagih</b> (cek ketersediaan, invoice sewa) → <b>Serahkan ke customer</b> → <b>Catat pengembalian</b> (denda keterlambatan otomatis, deposit dikembalikan).</p>
+<h3>Documents</h3>
+<p class="menu"><b>Menu:</b> Overview, Semua dokumen (dengan pohon folder), Persetujuan saya.</p>
+<ol>
+  <li>Administrator membuat <b>folder</b>; folder <b>terbatas</b> hanya terlihat oleh anggotanya.</li>
+  <li><b>Unggah dokumen</b> (seret file, maks. 20 MB), isi jenis, tag, pihak terkait dan masa berlaku.</li>
+  <li><b>Ajukan persetujuan</b>: pilih penyetuju dan mode (semua, cukup satu, atau berurutan). Penyetuju mendapat notifikasi dan menekan <b>Setujui</b> atau <b>Tolak</b> (wajib alasan).</li>
+  <li>Revisi = <b>Versi baru</b>; versi baru dari dokumen yang sudah disetujui harus disetujui ulang. Dokumen lama diarsipkan, bukan dihapus.</li>
+</ol>
+<h3>Marketing</h3>
+<p class="menu"><b>Menu:</b> Overview, Kampanye, Kontak, Daftar.</p>
+<ol>
+  <li>Buat <b>Daftar</b> (mis. Newsletter, Pelanggan VIP).</li>
+  <li><b>Impor</b> kontak dari CRM atau tempel CSV, dengan catatan asal persetujuan.</li>
+  <li><b>Kampanye</b> baru: subjek, isi (format <code># Judul</code>, <code>- poin</code>, <code>**tebal**</code>, <code>[teks](url)</code>, tombol <code>[[Teks](url)]</code>, <code>{{first_name}}</code>), pilih daftar → <b>Simpan</b> (pratinjau) → <b>Kirim tes</b> → <b>Kirim sekarang</b> atau <b>Jadwalkan</b>.</li>
+  <li>Laporan kampanye: terkirim, dibuka, diklik per tautan, berhenti berlangganan. Penerima yang berhenti berlangganan tidak dikirimi lagi.</li>
+</ol>
+<h3>Analytics</h3>
+<p>Dashboard Eksekutif menggabungkan semua modul yang Anda akses: laba rugi &amp; kas, penjualan, MRR, persediaan, produksi, mutu, SDM, proyek, tiket, aset, armada, dokumen dan marketing. Pilih periode (12 bulan, tahun berjalan, tahun lalu, atau rentang bebas), arahkan kursor ke grafik untuk angka, dan <b>Export CSV</b> untuk diolah di Excel.</p>
+</section>
+
+<section class="chapter">
+<h2>9. Tanya jawab dan pemecahan masalah</h2>
+<table>
+  <thead><tr><th>Masalah</th><th>Penyebab umum</th><th>Yang dilakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Modul tidak muncul di launcher</td><td>Modul belum aktif untuk perusahaan, atau belum dicentang di akses pengguna</td><td>Minta administrator mengaktifkan modul dan akses Anda</td></tr>
+    <tr><td>Tombol (mis. Posting, Batalkan) tidak ada</td><td>Role Anda tidak punya izin atau aksi itu diblokir</td><td>Minta administrator memeriksa role Anda</td></tr>
+    <tr><td>Pesan "Aksi ini dibatasi untuk role Anda"</td><td>Aksi khusus diblokir di editor role</td><td>Sama seperti di atas</td></tr>
+    <tr><td>Kolom harga pokok atau gaji kosong (—)</td><td>Data sensitif disembunyikan untuk role Anda</td><td>Wajar; hubungi atasan bila perlu</td></tr>
+    <tr><td>Email invoice, helpdesk atau kampanye tidak sampai</td><td>SMTP belum diatur atau gagal</td><td>Cek Pengaturan → Log Email; administrator mengatur SMTP di Settings Center</td></tr>
+    <tr><td>Tidak bisa mengubah invoice/jurnal</td><td>Dokumen sudah diposting</td><td>Batalkan, buat credit note, atau balik jurnal</td></tr>
+    <tr><td>Transaksi ditolak karena periode terkunci</td><td>Finance sudah mengunci periode</td><td>Minta Finance membuka kunci atau pakai tanggal periode berjalan</td></tr>
+    <tr><td>Odometer ditolak di Fleet</td><td>Angka lebih kecil dari catatan sebelumnya</td><td>Periksa angka dan tanggal pengisian</td></tr>
+    <tr><td>Order rental tidak bisa dikonfirmasi</td><td>Unit tidak cukup pada tanggal itu</td><td>Lihat Ketersediaan unit, geser tanggal atau kurangi unit</td></tr>
+    <tr><td>Modul menampilkan "pemeliharaan"</td><td>Modul sedang diperbarui</td><td>Coba beberapa menit lagi</td></tr>
+  </tbody>
+</table>
+<h3>Glosarium</h3>
+<table>
+  <thead><tr><th>Istilah</th><th>Arti</th></tr></thead>
+  <tbody>
+    <tr><td>Draft</td><td>Dokumen yang masih bisa diubah, belum berdampak ke stok atau keuangan</td></tr>
+    <tr><td>Posting</td><td>Mengesahkan dokumen; jurnal dibuat dan dokumen terkunci</td></tr>
+    <tr><td>SO / PO</td><td>Sales Order / Purchase Order</td></tr>
+    <tr><td>Backorder</td><td>Sisa barang yang belum dikirim atau diterima</td></tr>
+    <tr><td>Credit note / Debit note</td><td>Koreksi atas invoice penjualan / tagihan supplier</td></tr>
+    <tr><td>BOM / MO</td><td>Bill of Materials (resep produk) / Manufacturing Order</td></tr>
+    <tr><td>NCR</td><td>Non-Conformance Report, catatan ketidaksesuaian mutu</td></tr>
+    <tr><td>SLA</td><td>Batas waktu respons dan penyelesaian tiket</td></tr>
+    <tr><td>MRR / ARR</td><td>Pendapatan berulang per bulan / per tahun dari langganan</td></tr>
+    <tr><td>PTKP, TER</td><td>Penghasilan tidak kena pajak dan tarif efektif rata-rata PPh 21</td></tr>
+    <tr><td>Cakupan data</td><td>Batas data yang terlihat: seluruh perusahaan atau milik sendiri</td></tr>
+  </tbody>
+</table>
+</section>
+
+</body>
+</html>

@@ -110,3 +110,16 @@ organization administrator is never restricted.
   `fieldPolicy(session, key)` itself.
 - The browser gets the user's restrictions in `/api/console/me`
   (`fieldAccess(key)` and `actionAllowed(key)` in shell.js).
+
+## User guide (Panduan Pengguna)
+
+The guide users download is `apps/web/public/assets/docs/panduan-pengguna-orva.pdf`,
+built from `docs/user-guide/panduan-pengguna-orva.html`. When a module's flow or
+menus change, update the HTML and rebuild:
+
+```
+NODE_PATH=<node_modules with playwright> npm run guide:build
+```
+
+The test suite fails when the PDF is older than its HTML source. Download links:
+Main Dashboard, the user menu, Settings Center and the login page.

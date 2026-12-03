@@ -1,6 +1,6 @@
 // Console shell: top bar, module sidebar, app launcher, command palette,
 // notifications, organization switcher and user menu.
-import { html, raw, render, icon, api, fmt, toast, toastError, openMenu, navigate, debounce, $, $$, esc } from './core.js';
+import { html, raw, render, icon, api, fmt, toast, toastError, openMenu, navigate, debounce, $, $$, esc, downloadUserGuide } from './core.js';
 import { moduleIcon, badge } from './components.js';
 
 export const state = { me: null, unread: 0, navs: {} };
@@ -285,6 +285,7 @@ function openUserMenu(anchor) {
     { heading: 'Organisasi' }, ...orgItems,
     { sep: true },
     { label: 'Profil Perusahaan', icon: 'building', action: () => go('/settings/company') },
+    { label: 'Panduan Pengguna (PDF)', icon: 'download', action: downloadUserGuide },
     ...(me.can_manage_settings ? [{ label: 'Settings Center', icon: 'settings', action: () => { location.href = '/admin'; } }] : []),
     { label: 'Keluar', icon: 'logout', action: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {}); location.href = '/login'; } },
   ]);
