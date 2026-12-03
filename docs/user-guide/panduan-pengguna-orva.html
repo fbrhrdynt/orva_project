@@ -70,6 +70,7 @@
       <li>SDM, proyek dan layanan</li>
       <li>Aset, armada, langganan, dokumen, marketing, analytics</li>
       <li>Tanya jawab, pemecahan masalah dan glosarium</li>
+      <li>Panduan per role: perusahaan contoh Orva Company</li>
     </ol>
     <p class="meta">orva.febro.id · Platform 0.8.0.0 · Desember 2026</p>
   </div>
@@ -165,6 +166,14 @@
   <li><b>Pengguna</b>: Settings Center → Users → Add User. Isi nama, email, password awal (min. 14 karakter), pilih role dan centang modul yang boleh dibuka. Pengguna tanpa role memakai izin standar (Lihat, Buat, Ubah).</li>
   <li><b>Email keluar (SMTP)</b>: Settings Center → Outgoing Mail. Tambahkan server SMTP dan alamat pengirim, lalu tes koneksi. Tanpa SMTP, email quotation/invoice, balasan helpdesk dan kampanye marketing tidak terkirim. Riwayat kiriman ada di Pengaturan → Log Email.</li>
 </ol>
+<h3>Pemilik platform (ORVA Owner)</h3>
+<p>Pemilik platform login di organisasinya sendiri (LogiSource Digital) dan dari sana mengelola semua perusahaan:</p>
+<ul>
+  <li><b>Settings Center → Companies</b>: buat perusahaan baru, ubah profil, aktifkan modul per perusahaan dan kelola anggotanya.</li>
+  <li><b>Settings Center → Users / Roles &amp; Permissions</b>: pilih perusahaan di kotak <i>Active Organization</i> (sidebar kiri), lalu kelola pengguna dan role perusahaan itu.</li>
+  <li><b>Menu profil → Organisasi</b>: pindah ke perusahaan lain tempat Anda menjadi administrator (mis. <b>Orva Company</b>) untuk melihat dan mengerjakan datanya langsung.</li>
+  <li><b>Registry Modul</b>: versi, catatan rilis dan status setiap modul untuk semua perusahaan.</li>
+</ul>
 <p><b>Pengaturan lain di Settings Center</b>: mata uang &amp; kurs (Currencies &amp; Rates), pengaturan organisasi per modul (Organization Settings), dan jejak audit (Audit Trail) yang mencatat setiap perubahan administrasi.</p>
 <div class="note"><b>Tips keamanan</b>: beri role administrator hanya ke 1–2 orang. Untuk staf, buat role sesuai jabatan dan aktifkan Cakupan Data "Hanya data sendiri" untuk sales atau pengemudi.</div>
 </section>
@@ -455,6 +464,143 @@
     <tr><td>Cakupan data</td><td>Batas data yang terlihat: seluruh perusahaan atau milik sendiri</td></tr>
   </tbody>
 </table>
+</section>
+
+<section class="chapter">
+<h2>10. Panduan per role: perusahaan contoh Orva Company</h2>
+<p><b>Orva Company</b> (PT Orva Company Indonesia) adalah perusahaan contoh penjual dan pemasang PLTS (panel surya) yang sudah berisi data di semua modul. Setiap karyawan memakai role berbeda, sehingga Anda bisa login sebagai mereka untuk melihat ORVA dari sudut pandang tiap jabatan. Password akun demo diberikan oleh pemilik platform.</p>
+<table>
+  <thead><tr><th>Akun demo</th><th>Nama</th><th>Role</th><th>Modul</th></tr></thead>
+  <tbody>
+    <tr><td>andi@orvacompany.test</td><td>Andi Wijaya</td><td>Administrator (Direktur)</td><td>Semua</td></tr>
+    <tr><td>sari@orvacompany.test</td><td>Sari Kusuma</td><td>Manajer Penjualan</td><td>CRM, Sales, Subscriptions, Marketing, Analytics</td></tr>
+    <tr><td>budi@ · rina@orvacompany.test</td><td>Budi Santoso, Rina Lestari</td><td>Staf Sales</td><td>CRM, Sales, Subscriptions (data sendiri)</td></tr>
+    <tr><td>dedi@orvacompany.test</td><td>Dedi Pratama</td><td>Kepala Gudang</td><td>Inventory, Procurement, Quality</td></tr>
+    <tr><td>eko@orvacompany.test</td><td>Eko Saputra</td><td>Staf Gudang</td><td>Inventory, Quality (tanpa nilai persediaan)</td></tr>
+    <tr><td>fitri@orvacompany.test</td><td>Fitri Handayani</td><td>Purchasing</td><td>Procurement, Inventory, Documents</td></tr>
+    <tr><td>gilang@orvacompany.test</td><td>Gilang Ramadhan</td><td>Produksi &amp; QC</td><td>Manufacturing, Quality, Inventory</td></tr>
+    <tr><td>hana@orvacompany.test</td><td>Hana Puspita</td><td>Finance &amp; Accounting</td><td>Finance, Assets, Sales, Procurement, Analytics</td></tr>
+    <tr><td>indra@orvacompany.test</td><td>Indra Gunawan</td><td>HR &amp; Payroll</td><td>HR (termasuk payroll), Documents</td></tr>
+    <tr><td>joko@orvacompany.test</td><td>Joko Susilo</td><td>Project Manager</td><td>Projects, Procurement (permintaan), Documents</td></tr>
+    <tr><td>kartika@orvacompany.test</td><td>Kartika Dewi</td><td>Agen Helpdesk</td><td>Service, CRM (lihat), Projects</td></tr>
+    <tr><td>lukman@orvacompany.test</td><td>Lukman Hakim</td><td>Pengemudi</td><td>Fleet (kendaraan sendiri)</td></tr>
+    <tr><td>maya@orvacompany.test</td><td>Maya Anggraini</td><td>Karyawan</td><td>HR (menu Saya), Projects</td></tr>
+  </tbody>
+</table>
+<div class="note">Semua role memiliki akses HR untuk portal karyawan (menu <b>Saya</b>): absensi, cuti, klaim biaya dan slip gaji. Fitur khusus HR seperti payroll hanya terbuka untuk role HR &amp; Payroll dan administrator.</div>
+
+<h3>Administrator / Direktur: Andi Wijaya</h3>
+<p class="menu"><b>Melihat:</b> semua modul dan semua data perusahaan, tanpa batasan role.</p>
+<ol>
+  <li>Pagi hari buka <b>Main Dashboard</b> dan <b>Analytics → Dashboard eksekutif</b>: pendapatan, laba bersih, kas, MRR, nilai persediaan, tiket terbuka.</li>
+  <li>Periksa <b>notifikasi</b> dan <b>Documents → Persetujuan saya</b>: SOP Instalasi PLTS Atap v2 menunggu persetujuan Anda.</li>
+  <li>Setujui pengajuan yang naik ke direksi: cuti dan klaim staf (HR), permintaan pembelian (Procurement).</li>
+  <li>Kelola pengguna dan role di Settings Center bila ada karyawan baru atau perubahan jabatan.</li>
+</ol>
+
+<h3>Manajer Penjualan: Sari Kusuma</h3>
+<p class="menu"><b>Melihat:</b> CRM, Sales, Subscriptions &amp; Rental, Marketing, Analytics; seluruh data tim sales; boleh Approve.</p>
+<ol>
+  <li><b>CRM → Pipeline</b>: pantau opportunity tim (mis. PLTS Hotel Bumi Pasundan di tahap Negotiation) dan geser tahapnya bersama tim.</li>
+  <li><b>Sales → Quotations</b> status <i>Menunggu persetujuan</i>: periksa quotation bernilai besar (mis. 6 paket PLTS untuk Hotel Bumi Pasundan) lalu <b>Setujui</b> atau <b>Kembalikan</b>.</li>
+  <li><b>Subscriptions</b>: pantau MRR, langganan yang perlu ditagih dan kontrak yang akan berakhir; hentikan langganan bila pelanggan berhenti.</li>
+  <li><b>Marketing → Kampanye</b>: kampanye <i>Promo Akhir Tahun PLTS</i> siap dikirim ke daftar Pelanggan Aktif dan Newsletter. Pratinjau, kirim tes, lalu kirim atau jadwalkan.</li>
+</ol>
+
+<h3>Staf Sales: Budi Santoso, Rina Lestari</h3>
+<p class="menu"><b>Melihat:</b> CRM dan Sales, tetapi hanya lead, opportunity, aktivitas, quotation, sales order dan langganan <b>miliknya sendiri</b>. Harga pokok produk disembunyikan.</p>
+<ol>
+  <li>Buka <b>CRM → Activities</b>: kerjakan aktivitas hari ini (Budi: survey atap gedung parkir Griya Asri, follow-up penawaran hotel yang terlambat).</li>
+  <li><b>Leads</b>: hubungi lead baru, lalu <b>Konversi</b> lead yang berminat menjadi customer dan opportunity.</li>
+  <li>Buat <b>Quotation</b> dari opportunity. Diskon di atas 10% atau nilai di atas Rp 150 juta otomatis meminta persetujuan Sari.</li>
+  <li>Setelah customer setuju: <b>Konfirmasi jadi SO</b>. Gudang yang mengirim barang; Finance yang membuat dan memposting invoice.</li>
+  <li>Biaya kunjungan ke customer diajukan lewat <b>HR → Saya → Klaim biaya</b> (Budi: kunjungan PT Sinar Makmur Bekasi).</li>
+</ol>
+
+<h3>Kepala Gudang: Dedi Pratama</h3>
+<p class="menu"><b>Melihat:</b> semua Inventory termasuk nilai persediaan; Procurement (buat permintaan); Quality.</p>
+<ol>
+  <li><b>Inventory → Overview</b>: penerimaan dan pengiriman yang siap diproses, produk di bawah stok minimum (panel, inverter, baterai punya aturan min/maks).</li>
+  <li>Buat <b>permintaan pembelian</b> untuk stok yang menipis (contoh: 80 panel + 20 roll kabel, menunggu persetujuan).</li>
+  <li>Validasi <b>stock opname</b> (penyesuaian): hanya Kepala Gudang yang boleh, karena mengubah nilai persediaan.</li>
+  <li>Pantau <b>Quality → Pemeriksaan</b> barang masuk sebelum barang dipakai untuk proyek.</li>
+</ol>
+
+<h3>Staf Gudang: Eko Saputra</h3>
+<p class="menu"><b>Melihat:</b> Inventory dan Quality. <b>Harga pokok dan nilai persediaan disembunyikan</b>; tombol <i>Batalkan operasi</i> diblokir.</p>
+<ol>
+  <li><b>Inventory → Penerimaan</b>: barang datang dari supplier → cocokkan jumlah dengan surat jalan → <b>Validasi</b>.</li>
+  <li><b>Pengiriman</b>: siapkan barang untuk sales order → isi jumlah dikirim → <b>Validasi</b>.</li>
+  <li><b>Quality → Pemeriksaan</b>: isi checklist cek fisik panel surya yang baru diterima.</li>
+</ol>
+
+<h3>Purchasing: Fitri Handayani</h3>
+<p class="menu"><b>Melihat:</b> semua Procurement; Inventory dan Sales (lihat); Documents.</p>
+<ol>
+  <li><b>Procurement → Permintaan</b> yang sudah disetujui → <b>Buat RFQ</b> ke supplier (contoh: 4 baterai untuk proyek Klinik Sehat ke PT Voltindo Power).</li>
+  <li>Isi harga dari supplier → <b>Konfirmasi PO</b>. PO di atas Rp 250 juta perlu persetujuan direktur.</li>
+  <li>Setelah barang diterima gudang: <b>Buat tagihan</b> dari PO. Finance yang memposting dan membayarnya.</li>
+  <li>Simpan kontrak supplier di <b>Documents → Legal &amp; Kontrak</b> (contoh: kontrak pengadaan panel PT Surya Energi, berakhir bulan depan).</li>
+</ol>
+
+<h3>Produksi &amp; QC: Gilang Ramadhan</h3>
+<p class="menu"><b>Melihat:</b> Manufacturing dan Quality (penuh), Inventory.</p>
+<ol>
+  <li><b>Manufacturing → Manufacturing Orders</b>: rangka mounting aluminium dibuat dari profil aluminium + baut stainless lewat 2 operasi (potong &amp; bor, rakit).</li>
+  <li>Jalankan MO yang sedang berjalan → <b>Produksi</b> saat selesai; MO berikutnya sudah dijadwalkan.</li>
+  <li><b>Quality → NCR</b>: tindak lanjuti NCR inverter (tegangan di atas toleransi): isi akar masalah dan tindakan korektif, lalu tutup NCR setelah unit pengganti diterima.</li>
+  <li>Tangani keluhan pelanggan <i>baut rangka berkarat</i> yang tercatat sebagai NCR baru.</li>
+</ol>
+
+<h3>Finance &amp; Accounting: Hana Puspita</h3>
+<p class="menu"><b>Melihat:</b> Finance (penuh), Assets, Sales dan Procurement (posting &amp; pembayaran), Analytics.</p>
+<ol>
+  <li><b>Sales → Invoices</b>: posting invoice draft (termasuk draft dari langganan dan penagihan proyek), lalu <b>Catat pembayaran</b> saat dana masuk; pantau piutang (contoh: termin 1 EPC Agro Lestari baru dibayar sebagian).</li>
+  <li><b>Procurement → Tagihan</b>: posting tagihan supplier dan jadwalkan pembayarannya.</li>
+  <li><b>Finance → Rekonsiliasi bank</b>: cocokkan mutasi bulan ini dengan rekening koran (bulan lalu sudah cocok).</li>
+  <li>Akhir bulan: <b>Assets → Penyusutan</b> → posting; <b>Laporan</b> Laba Rugi dan Neraca; lalu <b>Kunci Periode</b>.</li>
+</ol>
+
+<h3>HR &amp; Payroll: Indra Gunawan</h3>
+<p class="menu"><b>Melihat:</b> HR penuh termasuk payroll; Documents (termasuk folder terbatas Personalia).</p>
+<ol>
+  <li><b>HR → Cuti / Klaim</b>: setujui atau tolak pengajuan (contoh: cuti Maya untuk acara keluarga, klaim perjalanan Joko ke Surabaya).</li>
+  <li>Periksa <b>Absensi</b> 3 minggu terakhir, termasuk keterlambatan.</li>
+  <li>Akhir bulan: <b>Payroll → Proses Payroll</b> → periode baru → periksa slip → <b>Konfirmasi</b> → unduh daftar transfer → <b>Catat pembayaran</b>. Payroll 3 bulan terakhir sudah dibayar sebagai contoh.</li>
+  <li>Simpan kontrak kerja di folder <b>Personalia</b> (hanya HR dan direktur yang bisa melihat); kontrak Maya akan berakhir dan diingatkan otomatis.</li>
+</ol>
+
+<h3>Project Manager: Joko Susilo</h3>
+<p class="menu"><b>Melihat:</b> Projects (penuh), permintaan pembelian, Documents.</p>
+<ol>
+  <li><b>Projects</b>: pantau proyek Instalasi PLTS Griya Asri, Audit Energi Agro Lestari dan proyek internal SOP; geser tugas di papan kanban.</li>
+  <li><b>Persetujuan Timesheet</b>: setujui jam kerja tim yang sudah dikirim (sebagian timesheet Maya masih menunggu).</li>
+  <li><b>Tagih</b> jam yang sudah disetujui → invoice draft masuk ke Sales untuk diposting Finance.</li>
+  <li>Ajukan SOP baru di <b>Documents</b> untuk disetujui direktur dan QC.</li>
+</ol>
+
+<h3>Agen Helpdesk: Kartika Dewi</h3>
+<p class="menu"><b>Melihat:</b> Service (tiket), CRM (lihat customer), Projects (catat waktu).</p>
+<ol>
+  <li><b>Service → Tiket Saya</b>: kerjakan tiket menurut prioritas dan SLA (contoh: genset PT Sinar Makmur tidak menyala otomatis, prioritas Urgent).</li>
+  <li><b>Balas</b> pelanggan (terkirim lewat email bila SMTP aktif) atau tulis <b>catatan internal</b> untuk tim.</li>
+  <li>Catat <b>waktu kerja</b>, lalu <b>Selesaikan</b> dan <b>Tutup</b> tiket beserta skor kepuasan.</li>
+</ol>
+
+<h3>Pengemudi: Lukman Hakim</h3>
+<p class="menu"><b>Melihat:</b> Fleet, hanya <b>kendaraan yang dipegangnya</b> (pick-up B 9132 KCA dan truk B 4415 SJT).</p>
+<ol>
+  <li>Setiap isi BBM: <b>Fleet → Catat BBM</b> dari HP. Isi liter, harga, odometer dan centang isi penuh.</li>
+  <li>Lihat <b>dokumen kendaraan</b> yang akan berakhir (KIR truk, pajak pick-up) dan laporkan ke Kepala Gudang.</li>
+</ol>
+
+<h3>Karyawan: Maya Anggraini</h3>
+<p class="menu"><b>Melihat:</b> HR menu Saya, Projects (tugas dan timesheet sendiri), Documents (lihat).</p>
+<ol>
+  <li><b>HR → Saya</b>: check-in dan check-out setiap hari; ajukan cuti dan klaim; unduh slip gaji.</li>
+  <li><b>Projects → Timesheet</b>: isi jam kerja per proyek dan tugas setiap minggu → <b>Kirim</b>.</li>
+  <li>Kerjakan tugas yang ditugaskan di papan kanban proyek.</li>
+</ol>
 </section>
 
 </body>
