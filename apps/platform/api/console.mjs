@@ -21,13 +21,22 @@ const CATEGORY_LABELS = {
 
 async function me(req) {
   const s = await requireSession(req);
-  const [orgs, modules, prefs] = await Promise.all([
+  const [orgs, modules, prefs, workspaces] = await Promise.all([
     pool.query(
       `SELECT o.id, o.name, m.role FROM core.memberships m JOIN core.organizations o ON o.id = m.organization_id
         WHERE m.user_id = $1 AND m.status = 'active' AND o.status = 'active' ORDER BY o.name`, [s.user.id]),
-    pool.query(`SELECT module_key, name, description, route, status, status_message, category, icon, color, sort_order, version, implemented FROM core.modules ORDER BY sort_order, name`),
+    pool.query(`SELECT module_key, name, description, route, status, status_message, category, icon, color, sort_order, version, implemented, workspace_key FROM core.modules ORDER BY sort_order, name`),
     pool.query(`SELECT preference_key, preference_value FROM core.user_preferences WHERE user_id = $1`, [s.user.id]),
+    pool.query(`SELECT w.key, w.name, w.description, w.icon, w.color, w.is_system FROM core.workspaces w
+                  JOIN core.organization_workspaces ow ON ow.workspace_key = w.key AND ow.organization_id = $1 AND ow.enabled
+                 WHERE w.status = 'active' ORDER BY w.sort_order, w.name`, [s.organization.id]),
   ]);
+  // Workspaces shown in the switcher: the owner sees every workspace enabled for the
+  // organization (also empty ones, to fill them); others only those holding a module they can open.
+  const reachable = new Set(modules.rows.filter((m) => hasModule(s, m.module_key)).map((m) => m.workspace_key));
+  const workspaceList = workspaces.rows
+    .filter((w) => s.user.is_platform_owner || reachable.has(w.key))
+    .map((w) => ({ ...w, module_count: modules.rows.filter((m) => m.workspace_key === w.key && hasModule(s, m.module_key)).length }));
   const preferences = Object.fromEntries(prefs.rows.map((r) => [r.preference_key, r.preference_value]));
   return {
     user: s.user,
@@ -36,6 +45,7 @@ async function me(req) {
     // Role restrictions (Settings Center → Roles): field policies other than visible and blocked actions.
     restrictions: { fields: Object.fromEntries(s.fieldPolicies || []), denied_actions: [...(s.deniedActions || [])] },
     organizations: orgs.rows,
+    workspaces: workspaceList,
     modules: modules.rows.map((m) => ({
       ...m,
       category_label: CATEGORY_LABELS[m.category] || m.category,
@@ -64,11 +74,15 @@ async function saveFavorites(req) {
   return { modules };
 }
 
-async function dashboard(req) {
+async function dashboard(req, url) {
   const s = await requireSession(req);
   const sections = [];
+  // ?workspace=<key> limits the summaries to that workspace's modules.
+  const ws = url.searchParams.get('workspace');
+  const inWorkspace = ws ? new Set((await pool.query(`SELECT module_key FROM core.modules WHERE workspace_key = $1`, [ws])).rows.map((r) => r.module_key)) : null;
+  const visible = [...s.modules].filter((k) => !inWorkspace || inWorkspace.has(k));
   for (const m of implementedModules) {
-    if (!m.summary || !hasModule(s, m.key) || !modulePermissions(s, m.key).includes('read')) continue;
+    if (!m.summary || !hasModule(s, m.key) || (inWorkspace && !inWorkspace.has(m.key)) || !modulePermissions(s, m.key).includes('read')) continue;
     try {
       sections.push({ module_key: m.key, ...(await m.summary(s)) });
     } catch (error) {
@@ -81,7 +95,7 @@ async function dashboard(req) {
        FROM core.admin_audit_events e LEFT JOIN core.users u ON u.id = e.actor_id
       WHERE e.organization_id = $1 AND e.module_key = ANY($2::text[])
       ORDER BY e.created_at DESC LIMIT 12`,
-    [s.organization.id, [...s.modules]],
+    [s.organization.id, visible],
   );
   const counts = await pool.query(
     `SELECT (SELECT count(*) FROM core.memberships WHERE organization_id = $1 AND status = 'active') AS members,
@@ -142,7 +156,7 @@ async function health() {
 const match = createRouter('/api/console', [
   ['GET', '/me', (req) => me(req)],
   ['PUT', '/favorites', (req) => saveFavorites(req)],
-  ['GET', '/dashboard', (req) => dashboard(req)],
+  ['GET', '/dashboard', (req, url) => dashboard(req, url)],
   ['GET', '/search', (req, url) => search(req, url)],
   ['GET', '/notifications', (req) => notifications(req)],
   ['POST', '/notifications/:id/read', (req, url, params) => readNotification(req, params)],

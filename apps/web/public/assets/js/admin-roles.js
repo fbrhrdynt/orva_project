@@ -40,11 +40,16 @@
 
   async function open(role) {
     try {
-      const [cat, policy] = await Promise.all([
+      const [cat, policy, ws] = await Promise.all([
         api('/api/admin/access-catalog?organization_id=' + encodeURIComponent(orgId)),
         role ? api('/api/admin/roles/' + role.id + '/policies') : Promise.resolve({ data: { record_scopes: [], field_policies: [], action_policies: [] } }),
+        api('/api/admin/workspaces').catch(() => ({ data: [] })),
       ]);
       const catalog = cat.data;
+      // Modules ordered by workspace, so the editor can show a heading per workspace.
+      const wsOrder = ws.data.map((w) => w.key);
+      catalog.workspaces = new Map(ws.data.map((w) => [w.key, w.name]));
+      catalog.modules.sort((a, b) => (wsOrder.indexOf(a.workspace_key) + 1 || 999) - (wsOrder.indexOf(b.workspace_key) + 1 || 999));
       const known = new Set(catalog.modules.flatMap((m) => catalog.actions.map((a) => m.module_key + '.' + a)));
       const fieldKeys = new Set(catalog.modules.flatMap((m) => m.fields.map((f) => f.key)));
       const actionKeys = new Set(catalog.modules.flatMap((m) => m.actions.map((a) => a.key)));
@@ -132,6 +137,15 @@
   const enabledNote = (m) => (m.enabled ? '' : '<span class="re-tag warn">Belum aktif di organisasi</span>');
   const group = (m, inner, extra = '') => `<section class="re-group"><header><span class="re-dot"></span><h3>${h(m.name)}</h3>${enabledNote(m)}${extra}</header><div class="re-items">${inner}</div></section>`;
   const empty = (text) => `<div class="re-empty">${text}</div>`;
+  // Render module groups with a workspace heading whenever the workspace changes.
+  const byWorkspace = (mods, fn) => {
+    let last = null;
+    return mods.map((m) => {
+      const head = m.workspace_key !== last ? `<h4 class="re-ws">${h(state.catalog.workspaces?.get(m.workspace_key) || m.workspace_key || 'Workspace')}</h4>` : '';
+      last = m.workspace_key;
+      return head + fn(m);
+    }).join('');
+  };
 
   function renderBody() {
     const cat = state.catalog; const sys = !!state.role?.is_system; const dis = sys ? 'disabled' : '';
@@ -139,35 +153,35 @@
     let html = `<div class="re-info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>${info}</p></div>`;
     if (state.tab === 'modules') {
       html += `<div class="re-bulk"><button type="button" class="re-link" data-bulk="all" ${dis}>Pilih semua</button><button type="button" class="re-link" data-bulk="read" ${dis}>Hanya lihat semua</button><button type="button" class="re-link" data-bulk="none" ${dis}>Kosongkan</button></div>`;
-      html += cat.modules.map((m) => {
+      html += byWorkspace(cat.modules, (m) => {
         const n = cat.actions.filter((a) => state.perms.has(m.module_key + '.' + a)).length;
         const all = n === cat.actions.length;
         return group(m, `<div class="re-chips">${cat.actions.map((a) => {
           const k = m.module_key + '.' + a; const on = state.perms.has(k);
           return `<label class="re-chip ${on ? 'on' : ''}"><input type="checkbox" data-perm="${k}" ${on ? 'checked' : ''} ${dis}><span class="re-box"></span>${ACTION_LABELS[a]}</label>`;
         }).join('')}</div>`, `<span class="re-count">${n}/${cat.actions.length}</span><button type="button" class="re-link" data-allmod="${m.module_key}" ${dis}>${all ? 'Kosongkan' : 'Semua'}</button>`);
-      }).join('');
+      });
     } else if (state.tab === 'fields') {
       const mods = cat.modules.filter((m) => m.fields.length);
-      html += mods.length ? mods.map((m) => group(m, m.fields.map((f) => {
+      html += mods.length ? byWorkspace(mods, (m) => group(m, m.fields.map((f) => {
         const cur = state.fields.get(f.key) || 'visible';
         return `<div class="re-item"><div class="re-item-head"><strong>${h(f.label)}</strong><code>${h(f.key)}</code></div>${f.hint ? `<p>${h(f.hint)}</p>` : ''}
           <div class="re-seg" role="radiogroup" aria-label="${h(f.label)}">${f.policies.map((p) => `<button type="button" role="radio" aria-checked="${cur === p}" class="re-opt p-${p} ${cur === p ? 'on' : ''}" data-field="${h(f.key)}" data-policy="${p}" ${dis}><i></i>${FIELD_LABELS[p]}</button>`).join('')}</div></div>`;
-      }).join(''))).join('') : empty('Belum ada modul yang mendeklarasikan data sensitif.');
+      }).join(''))) : empty('Belum ada modul yang mendeklarasikan data sensitif.');
     } else if (state.tab === 'actions') {
       const mods = cat.modules.filter((m) => m.actions.length);
-      html += mods.length ? mods.map((m) => group(m, m.actions.map((a) => {
+      html += mods.length ? byWorkspace(mods, (m) => group(m, m.actions.map((a) => {
         const ok = !state.denied.has(a.key);
         return `<label class="re-item re-action ${ok ? 'on' : 'off'}"><input type="checkbox" data-action="${h(a.key)}" ${ok ? 'checked' : ''} ${dis}><span class="re-box"></span>
           <span class="re-action-text"><span class="re-item-head"><strong>${h(a.label)}</strong><code>${h(a.key)}</code></span>${a.hint ? `<p>${h(a.hint)}</p>` : ''}<em>${ok ? 'Diizinkan' : 'Diblokir'}</em></span></label>`;
-      }).join(''))).join('') : empty('Belum ada modul yang mendeklarasikan aksi khusus.');
+      }).join(''))) : empty('Belum ada modul yang mendeklarasikan aksi khusus.');
     } else {
       const mods = cat.modules.filter((m) => m.scopes.length);
-      html += mods.length ? mods.map((m) => group(m, m.scopes.map((s) => {
+      html += mods.length ? byWorkspace(mods, (m) => group(m, m.scopes.map((s) => {
         const cur = state.scopes.get(s.resource) || 'organization';
         return `<div class="re-item"><div class="re-item-head"><strong>${h(s.label)}</strong><code>${h(s.resource)}</code></div>${s.hint ? `<p>${h(s.hint)}</p>` : ''}
           <div class="re-seg" role="radiogroup" aria-label="${h(s.label)}">${['organization', 'own'].map((p) => `<button type="button" role="radio" aria-checked="${cur === p}" class="re-opt ${p === 'own' ? 'p-own' : 'p-visible'} ${cur === p ? 'on' : ''}" data-scope="${h(s.resource)}" data-value="${p}" ${dis}><i></i>${SCOPE_LABELS[p]}</button>`).join('')}</div></div>`;
-      }).join(''))).join('') : empty('Belum ada modul yang mendukung cakupan data.');
+      }).join(''))) : empty('Belum ada modul yang mendukung cakupan data.');
     }
     el('reBody').innerHTML = html;
   }

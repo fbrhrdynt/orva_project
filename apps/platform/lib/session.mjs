@@ -6,7 +6,8 @@
 //      for the active organization (subscription entitlement).
 //   3. Inside an enabled module:
 //        - platform owner / organization admin: every action;
-//        - members need an explicit user_module_access grant, and then
+//        - members need a user_module_access grant or an access group that
+//          includes the module (and its workspace enabled for the org), then
 //          * with a security role: actions listed in its permissions
 //            ("<module>.<action>" or "<module>.*");
 //          * without a role: read, create and update only.
@@ -115,8 +116,14 @@ export async function getSession(req) {
     `SELECT x.module_key
        FROM core.modules x
        JOIN core.organization_modules om ON om.module_key = x.module_key AND om.organization_id = $1 AND om.enabled = true
+       JOIN core.workspaces w ON w.key = x.workspace_key AND w.status = 'active'
+       JOIN core.organization_workspaces ow ON ow.workspace_key = w.key AND ow.organization_id = $1 AND ow.enabled = true
        LEFT JOIN core.user_module_access a ON a.module_key = x.module_key AND a.organization_id = $1 AND a.user_id = $2
-      WHERE x.status IN ('available','beta','maintenance') AND ($3::boolean OR COALESCE(a.can_access, false))`,
+      WHERE x.status IN ('available','beta','maintenance')
+        AND ($3::boolean OR COALESCE(a.can_access, false)
+             OR EXISTS (SELECT 1 FROM core.access_group_members gm JOIN core.access_groups g ON g.id = gm.group_id AND g.organization_id = $1
+                          JOIN core.access_group_modules gx ON gx.group_id = g.id AND gx.module_key = x.module_key
+                         WHERE gm.user_id = $2))`,
     [row.organization_id, row.id, isOrgAdmin],
   );
 

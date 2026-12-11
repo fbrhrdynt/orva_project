@@ -3,11 +3,53 @@
 import { html, raw, render, icon, api, fmt, toast, toastError, openMenu, navigate, debounce, $, $$, esc, downloadUserGuide } from './core.js';
 import { moduleIcon, badge } from './components.js';
 
-export const state = { me: null, unread: 0, navs: {} };
+export const state = { me: null, unread: 0, navs: {}, workspace: null };
 
+const WS_KEY = 'orva.workspace';
 export async function loadMe() {
   state.me = await api('/api/console/me');
+  const list = state.me.workspaces || [];
+  const saved = localStorage.getItem(WS_KEY);
+  state.workspace = list.find((w) => w.key === saved) || list[0] || null;
   return state.me;
+}
+
+// ---------------------------------------------------------- workspaces
+/** Modules of the current workspace (all modules when the user has no workspace). */
+export const workspaceModules = () => state.workspace ? state.me.modules.filter((m) => m.workspace_key === state.workspace.key) : state.me.modules;
+/** Switch the current workspace; repaints the shell and, unless told otherwise, opens its dashboard. */
+export function setWorkspace(key, { open = true } = {}) {
+  const w = (state.me.workspaces || []).find((x) => x.key === key);
+  if (!w) return;
+  const changed = state.workspace?.key !== w.key;
+  state.workspace = w;
+  localStorage.setItem(WS_KEY, w.key);
+  paintWorkspace();
+  if (open) go('/');
+  else if (changed && !currentModuleKey) setModule(null);
+}
+/** Follow the module being opened: its workspace becomes the current one. */
+function followModule(moduleKey) {
+  const meta = moduleMeta(moduleKey);
+  if (meta && meta.workspace_key !== state.workspace?.key && (state.me.workspaces || []).some((w) => w.key === meta.workspace_key)) {
+    state.workspace = state.me.workspaces.find((w) => w.key === meta.workspace_key);
+    localStorage.setItem(WS_KEY, state.workspace.key);
+    paintWorkspace();
+  }
+}
+function workspaceButton() {
+  const w = state.workspace;
+  if (!w) return '';
+  return html`<button class="tb-ws" data-workspace aria-label="Ganti workspace" title="Workspace: ${w.name}"><span class="chip c-${w.color}">${icon(w.icon || 'layers', 'sm')}</span><span class="ws-name">${w.name}</span>${(state.me.workspaces || []).length > 1 || state.me.can_manage_settings ? html`<span class="ws-caret">${icon('down', 'sm')}</span>` : ''}</button>`;
+}
+function paintWorkspace() { const el = $('[data-ws-slot]'); if (el) render(el, workspaceButton()); }
+function openWorkspaceMenu(anchor) {
+  const list = state.me.workspaces || [];
+  openMenu(anchor, [
+    { heading: 'Workspace' },
+    ...list.map((w) => ({ label: w.name, icon: w.icon || 'layers', on: w.key === state.workspace?.key, hint: `${w.module_count} project`, action: () => setWorkspace(w.key) })),
+    ...(state.me.can_manage_settings ? [{ sep: true }, { label: 'Kelola workspace', icon: 'settings', action: () => { location.href = '/admin#workspaces'; } }] : []),
+  ], { align: 'left' });
 }
 export const moduleMeta = (key) => state.me.modules.find((m) => m.module_key === key);
 export const canUse = (key) => !!moduleMeta(key)?.accessible;
@@ -26,7 +68,7 @@ const CONSOLE_NAV = () => [
     { label: 'Aplikasi', href: '/apps', icon: 'grid', match: /^\/apps/ },
     { label: 'Notifikasi', href: '/notifications', icon: 'bell', match: /^\/notifications/ },
   ] },
-  { label: 'Modul aktif', items: state.me.modules.filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
+  { label: state.workspace ? state.workspace.name : 'Modul aktif', items: workspaceModules().filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
   { label: 'Pengaturan', items: [
     { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
     ...(state.me.membership.is_admin ? [{ label: 'Log Email', href: '/settings/email', icon: 'mail', match: /^\/settings\/email/ }] : []),
@@ -41,6 +83,7 @@ export function topbarTemplate() {
         <button class="tb-btn tb-mobile" data-sb-toggle aria-label="Menu navigasi">${icon('menu')}</button>
         <button class="tb-btn" data-launcher aria-label="Buka menu aplikasi" title="Aplikasi">${icon('grid')}</button>
         <a class="brand" href="/" aria-label="Main Dashboard">orva<b>.</b></a>
+        <div class="tb-ws-slot" data-ws-slot>${workspaceButton()}</div>
         <div class="tb-module" data-tb-module></div>
         <button class="tb-search" data-palette aria-label="Cari aplikasi, menu dan data">${icon('search', 'sm')}<span>Cari aplikasi, menu, dokumen…</span><kbd>Ctrl K</kbd></button>
         <div class="tb-right">
@@ -59,6 +102,7 @@ export function bindTopbar(root, { onToggleSidebar } = {}) {
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-sb-toggle]')) onToggleSidebar?.();
     if (e.target.closest('[data-launcher]')) openLauncher();
+    if (e.target.closest('[data-workspace]')) openWorkspaceMenu(e.target.closest('[data-workspace]'));
     if (e.target.closest('[data-palette]')) openPalette();
     if (e.target.closest('[data-notifications]')) openNotifications(e.target.closest('[data-notifications]'));
     if (e.target.closest('[data-user-menu]')) openUserMenu(e.target.closest('[data-user-menu]'));
@@ -91,7 +135,10 @@ export function mountFrame(root) {
 }
 
 /** Update top bar module label and sidebar for the current route. */
+let currentModuleKey = null;
 export function setModule(moduleKey) {
+  currentModuleKey = moduleKey || null;
+  if (moduleKey) followModule(moduleKey);
   const app = $('#app');
   const tb = $('[data-tb-module]');
   const sidebar = $('[data-sidebar]');
@@ -103,7 +150,7 @@ export function setModule(moduleKey) {
   app.classList.remove('no-sidebar');
   render(sidebar, html`
     ${meta ? html`<div class="sb-head">${moduleIcon(meta, 'sm')}<div><b>${meta.name}</b><small>${meta.description}</small></div></div>`
-      : html`<div class="sb-head">${state.me.organization.logo_url ? html`<span class="company-logo"><img src="${state.me.organization.logo_url}" alt=""></span>` : html`<span class="mod-icon c-blue">${icon('building')}</span>`}<div><b>${state.me.organization.name}</b><small>ORVA Workspace</small></div></div>`}
+      : html`<div class="sb-head">${state.me.organization.logo_url ? html`<span class="company-logo"><img src="${state.me.organization.logo_url}" alt=""></span>` : html`<span class="mod-icon c-blue">${icon('building')}</span>`}<div><b>${state.me.organization.name}</b><small>${state.workspace ? state.workspace.name : 'ORVA'}</small></div></div>`}
     ${meta ? html`<div class="sb-group"><a class="sb-link" href="/" data-match="^/$">${icon('home')}<span>Main Dashboard</span></a></div>` : ''}
     ${nav.filter((g) => !g.when || g.when()).map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
       ${g.items.filter((it) => !it.when || it.when()).map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
@@ -125,9 +172,10 @@ export function highlightNav() {
 // ----------------------------------------------------------- launcher
 export function launcherContent({ inline = false } = {}) {
   const me = state.me;
-  const favs = me.favorites.map((k) => moduleMeta(k)).filter((m) => m && m.accessible);
+  const mods = workspaceModules();
+  const favs = me.favorites.map((k) => moduleMeta(k)).filter((m) => m && m.accessible && mods.includes(m));
   const cats = [];
-  for (const m of me.modules) {
+  for (const m of mods) {
     let c = cats.find((x) => x.key === m.category);
     if (!c) { c = { key: m.category, label: m.category_label, color: m.color, items: [] }; cats.push(c); }
     c.items.push(m);
@@ -147,12 +195,14 @@ export function launcherContent({ inline = false } = {}) {
   for (const c of cats) c.items.sort((a, b) => Number(b.accessible) - Number(a.accessible) || a.sort_order - b.sort_order);
   return html`
     <div class="launcher-search">${icon('search')}<input class="input" data-app-filter placeholder="Cari aplikasi…" aria-label="Cari aplikasi" ${inline ? '' : raw('autofocus')}></div>
-    <div data-section><h3 class="cat-title"><i class="c-blue"></i>Workspace</h3><div class="app-grid">
-      <a class="app-tile" href="/" data-name="main dashboard beranda home ringkasan"><span class="mod-icon c-blue">${icon('home')}</span><div><b>Main Dashboard</b><br><small>Ringkasan seluruh modul ${me.organization.name}</small></div></a>
+    ${(me.workspaces || []).length > 1 ? html`<div class="ws-tabs" role="tablist" aria-label="Workspace">${me.workspaces.map((w) => html`<button class="ws-tab ${w.key === state.workspace?.key ? 'on' : ''}" role="tab" aria-selected="${w.key === state.workspace?.key ? 'true' : 'false'}" data-ws-tab="${w.key}"><span class="chip c-${w.color}">${icon(w.icon || 'layers', 'sm')}</span>${w.name}<small>${w.module_count}</small></button>`)}</div>` : ''}
+    <div data-section><h3 class="cat-title"><i class="c-${state.workspace?.color || 'blue'}"></i>${state.workspace ? state.workspace.name : 'Workspace'}</h3><div class="app-grid">
+      <a class="app-tile" href="/" data-name="main dashboard beranda home ringkasan"><span class="mod-icon c-blue">${icon('home')}</span><div><b>Main Dashboard</b><br><small>Ringkasan ${state.workspace ? state.workspace.name : 'seluruh modul'} · ${me.organization.name}</small></div></a>
       ${me.can_manage_settings ? html`<a class="app-tile" href="/admin" data-external data-name="settings center pengaturan admin users roles"><span class="mod-icon c-slate">${icon('settings')}</span><div><b>Settings Center</b><br><small>Organisasi, user, role, modul & audit</small></div></a>` : ''}
     </div></div>
     ${favs.length ? html`<div data-section><h3 class="cat-title">${icon('star', 'sm')} Favorit</h3><div class="app-grid">${favs.map(tile)}</div></div>` : ''}
     ${cats.map((c) => html`<div data-section><h3 class="cat-title"><i class="c-${c.color}"></i>${c.label}</h3><div class="app-grid">${c.items.map(tile)}</div></div>`)}
+    ${!mods.length ? html`<div class="card ws-empty"><span class="mod-icon c-${state.workspace?.color || 'slate'}">${icon(state.workspace?.icon || 'layers')}</span><div><b>Belum ada project di workspace ini</b><p class="muted small">${me.can_manage_settings ? 'Tambahkan project ke workspace ini lewat Settings Center → Workspaces.' : 'Hubungi ORVA Owner untuk menambahkan project.'}</p></div></div>` : ''}
     <p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan. Akses modul aktif diatur per organisasi dan per user di Settings Center.</p>`;
 }
 
@@ -167,6 +217,8 @@ export function bindLauncher(root, onChange) {
     if (e.key === 'Enter' && e.target.matches('[data-app-filter]')) { const first = $('a.app-tile:not(.hidden)', root); if (first) { e.preventDefault(); first.click(); } }
   });
   root.addEventListener('click', async (e) => {
+    const tab = e.target.closest('[data-ws-tab]');
+    if (tab) { setWorkspace(tab.dataset.wsTab, { open: false }); onChange?.(); return; }
     const fav = e.target.closest('[data-fav]');
     if (!fav) return;
     e.preventDefault(); e.stopPropagation();

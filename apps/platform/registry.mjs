@@ -18,7 +18,7 @@ import { requireSession, getSession } from './lib/session.mjs';
 import { audit } from './lib/audit.mjs';
 import { validateAccess } from './lib/access.mjs';
 
-export const PLATFORM_VERSION = '0.8.0.0';
+export const PLATFORM_VERSION = '0.9.0.0';
 const moduleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../module');
 export const VERSION_RE = /^0\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 export const KEY_RE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -52,6 +52,7 @@ export function validateManifest(m, dirName = `mod-${m?.key}`) {
       if (i > 0 && VERSION_RE.test(c.version || '') && VERSION_RE.test(m.changelog[i - 1].version || '') && compareVersions(m.changelog[i - 1].version, c.version) <= 0) errs.push('changelog harus urut dari versi terbaru ke terlama tanpa duplikat');
     });
   }
+  if (m.workspace !== undefined && !/^[a-z][a-z0-9-]{1,39}$/.test(m.workspace)) errs.push('workspace harus kode workspace (huruf kecil, angka, tanda hubung)');
   if (m.requires && (!Array.isArray(m.requires) || m.requires.some((r) => !KEY_RE.test(r)))) errs.push('requires harus daftar key modul');
   errs.push(...validateAccess(m));
   return errs;
@@ -115,13 +116,15 @@ export async function syncRegistry(manifests) {
   await tx(async (client) => {
     for (const m of manifests) {
       const cur = (await client.query(`SELECT * FROM core.modules WHERE module_key = $1 FOR UPDATE`, [m.key])).rows[0];
+      // A manifest may pin its workspace; otherwise the module stays where the owner put it (new ones start in Corporate ERP).
+      if (m.workspace) await client.query(`INSERT INTO core.workspaces(key, name) VALUES ($1, $1) ON CONFLICT (key) DO NOTHING`, [m.workspace]);
       if (!cur) {
-        await client.query(`INSERT INTO core.modules(module_key, name, description, route, status, category, icon, color, sort_order, version, implemented)
-                            VALUES ($1,$2,$3,$4,'beta',$5,$6,$7,$8,$9,true)`, [m.key, m.name, m.description || '', m.route, m.category || 'platform', m.icon || 'grid', m.color || 'blue', m.order ?? 100, m.version]);
+        await client.query(`INSERT INTO core.modules(module_key, name, description, route, status, category, icon, color, sort_order, version, implemented, workspace_key)
+                            VALUES ($1,$2,$3,$4,'beta',$5,$6,$7,$8,$9,true,$10)`, [m.key, m.name, m.description || '', m.route, m.category || 'platform', m.icon || 'grid', m.color || 'blue', m.order ?? 100, m.version, m.workspace || 'corporate-erp']);
       } else {
         const status = cur.status === 'coming_soon' ? 'beta' : cur.status;
-        await client.query(`UPDATE core.modules SET name=$2, description=$3, route=$4, category=$5, icon=$6, color=$7, sort_order=$8, version=$9, implemented=true, status=$10, updated_at=now() WHERE module_key=$1`,
-          [m.key, m.name, m.description || '', m.route, m.category || cur.category, m.icon || cur.icon, m.color || cur.color, m.order ?? cur.sort_order, m.version, status]);
+        await client.query(`UPDATE core.modules SET name=$2, description=$3, route=$4, category=$5, icon=$6, color=$7, sort_order=$8, version=$9, implemented=true, status=$10, workspace_key=$11, updated_at=now() WHERE module_key=$1`,
+          [m.key, m.name, m.description || '', m.route, m.category || cur.category, m.icon || cur.icon, m.color || cur.color, m.order ?? cur.sort_order, m.version, status, m.workspace || cur.workspace_key]);
       }
       for (const c of m.changelog) {
         await client.query(`INSERT INTO core.module_releases(module_key, version, released_on, notes) VALUES ($1,$2,$3,$4::jsonb)

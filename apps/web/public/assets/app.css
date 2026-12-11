@@ -58,6 +58,21 @@ svg.i.sm { width: 15px; height: 15px; } svg.i.lg { width: 22px; height: 22px; }
 .tb-module { display: flex; align-items: center; gap: 8px; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--navy-3); color: #fff; font-weight: 650; white-space: nowrap; }
 .tb-module .chip { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .tb-module .chip svg { width: 14px; height: 14px; }
+/* Workspace switcher (top bar) and workspace tabs (launcher). */
+.tb-ws-slot { display: flex; }
+.tb-ws { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 6px; margin-left: 2px; border-radius: 9px; border: 1px solid var(--navy-3); background: var(--navy-2); color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; max-width: 240px; }
+.tb-ws:hover { border-color: #46526b; }
+.tb-ws .ws-name { overflow: hidden; text-overflow: ellipsis; }
+.tb-ws .ws-caret { display: inline-flex; opacity: .7; }
+.tb-ws .chip, .ws-tab .chip { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+.tb-ws .chip svg, .ws-tab .chip svg { width: 13px; height: 13px; }
+.ws-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.ws-tab { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 8px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.ws-tab small { color: var(--muted); font-weight: 600; }
+.ws-tab:hover { border-color: var(--blue); }
+.ws-tab.on { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(66, 99, 214, .14); }
+.ws-empty { display: flex; align-items: center; gap: 14px; padding: 18px; margin-top: 8px; }
+.ws-empty p { margin: 2px 0 0; }
 .tb-search { flex: 1; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border-radius: 10px; background: var(--navy-2); border: 1px solid var(--navy-3); color: #9aa6bf; cursor: pointer; }
 .tb-search:hover { border-color: #46526b; color: #c9d1e3; }
 .tb-search span { flex: 1; text-align: left; font-size: 13px; }
@@ -351,12 +366,18 @@ a.app-tile:hover { border-color: var(--blue-100); box-shadow: var(--shadow); tra
   .tb-search span, .tb-search kbd { display: none; }
   .tb-search { flex: 0 0 36px; width: 36px; padding: 0; justify-content: center; margin: 0 0 0 auto; }
   .tb-org .who, .tb-module span.name-long { display: none; }
+  .tb-ws .ws-name { max-width: 110px; }
   .g-3, .doc-meta { grid-template-columns: 1fr; }
   .page { padding: 16px 14px 40px; }
 }
 @media (max-width: 640px) {
   .g-2, .g-4, .form-grid { grid-template-columns: 1fr; }
   .tb-module { display: none; }
+  .tb-ws .ws-name, .tb-ws .ws-caret { display: none; }
+  .tb-ws { padding: 0 6px; }
+  /* Small screens: the brand already links home and the user menu opens Settings Center. */
+  .tb-right [data-home], .tb-right a[href="/admin"] { display: none; }
+  .topbar { gap: 6px; }
   .page-head h1 { font-size: 19px; }
   .kv { grid-template-columns: 120px minmax(0, 1fr); }
   .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

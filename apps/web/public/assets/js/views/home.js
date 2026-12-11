@@ -1,7 +1,7 @@
 // Console views: executive dashboard, applications, notifications.
 import { html, render, icon, api, fmt, $, today, USER_GUIDE } from '../core.js';
 import { pageHeader, kpiCard, formatKpi, barList, columnChart, statusBadge, emptyState, errorState, loadingBlock, moduleIcon } from '../components.js';
-import { state, launcherContent, bindLauncher, moduleMeta } from '../shell.js';
+import { state, launcherContent, bindLauncher, moduleMeta, workspaceModules } from '../shell.js';
 
 const DOC_PATHS = { quotation: 'quotations', order: 'orders', invoice: 'invoices' };
 const DOC_LABELS = { quotation: 'Quotation', order: 'Sales Order', invoice: 'Invoice' };
@@ -13,25 +13,30 @@ function greeting() {
 
 export async function dashboard(el) {
   const me = state.me;
+  const ws = state.workspace;
   const first = me.user.full_name.split(' ')[0];
   render(el, html`<div class="page">${pageHeader({
-    crumbs: [{ label: 'Console' }, { label: 'Dashboard' }],
+    crumbs: [{ label: ws ? ws.name : 'Console' }, { label: 'Dashboard' }],
     title: `${greeting()}, ${first}`,
-    description: `Ringkasan ${me.organization.name} dari modul yang dapat Anda akses.`,
-    actions: html`<a class="btn" href="${USER_GUIDE.url}" download="${USER_GUIDE.file}" title="Unduh panduan pengguna (PDF)">${icon('download', 'sm')} Panduan pengguna</a>${me.modules.find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
-      ${me.modules.find((m) => m.module_key === 'sales')?.permissions.includes('create') ? html`<a class="btn primary" href="/sales/quotations/new">${icon('plus', 'sm')} Quotation baru</a>` : ''}`,
+    description: ws ? `${ws.name} · ${me.organization.name}${ws.description ? ` — ${ws.description}` : ''}` : `Ringkasan ${me.organization.name} dari modul yang dapat Anda akses.`,
+    actions: html`<a class="btn" href="${USER_GUIDE.url}" download="${USER_GUIDE.file}" title="Unduh panduan pengguna (PDF)">${icon('download', 'sm')} Panduan pengguna</a>${workspaceModules().find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
+      ${workspaceModules().find((m) => m.module_key === 'sales')?.permissions.includes('create') ? html`<a class="btn primary" href="/sales/quotations/new">${icon('plus', 'sm')} Quotation baru</a>` : ''}`,
   })}<div data-dash>${loadingBlock()}</div></div>`);
   const box = $('[data-dash]', el);
   let d;
-  try { d = await api('/api/console/dashboard'); } catch (e) { render(box, errorState(e.message)); box.querySelector('[data-retry]')?.addEventListener('click', () => dashboard(el)); return; }
+  try { d = await api('/api/console/dashboard' + (ws ? `?workspace=${encodeURIComponent(ws.key)}` : '')); } catch (e) { render(box, errorState(e.message)); box.querySelector('[data-retry]')?.addEventListener('click', () => dashboard(el)); return; }
 
   const crm = d.sections.find((s) => s.module_key === 'crm' && !s.error);
   const sales = d.sections.find((s) => s.module_key === 'sales' && !s.error);
   const kpis = d.sections.filter((s) => !s.error).flatMap((s) => s.kpis.map((k) => ({ ...k, currency: s.currency, module: s.title })));
-  const enabled = me.modules.filter((m) => m.accessible);
+  const enabled = workspaceModules().filter((m) => m.accessible);
 
+  if (ws && !workspaceModules().length) {
+    render(box, html`<div class="card">${emptyState({ icon: ws.icon || 'layers', title: `${ws.name} belum berisi project`, text: me.can_manage_settings ? 'Workspace ini masih kosong. Tambahkan atau pindahkan project ke workspace ini lewat Settings Center → Workspaces.' : 'Hubungi ORVA Owner untuk menambahkan project ke workspace ini.', action: me.can_manage_settings ? html`<a class="btn primary" href="/admin#workspaces" data-external>${icon('settings', 'sm')} Kelola workspace</a>` : '' })}</div>`);
+    return;
+  }
   if (!d.sections.length) {
-    render(box, html`<div class="card">${emptyState({ icon: 'grid', title: 'Belum ada modul aktif untuk akun Anda', text: 'Minta administrator organisasi mengaktifkan modul (mis. CRM atau Sales) untuk akun Anda melalui Settings Center.' })}</div>`);
+    render(box, html`<div class="card">${emptyState({ icon: 'grid', title: 'Belum ada modul aktif untuk akun Anda', text: 'Minta administrator organisasi mengaktifkan modul (mis. CRM atau Sales) untuk akun Anda melalui Settings Center.' })}${enabled.length ? html`<div class="row wrap" style="justify-content:center;padding:0 16px 18px">${enabled.map((m) => html`<a class="btn" href="${m.route}">${m.name}</a>`)}</div>` : ''}</div>`);
     return;
   }
 
@@ -59,7 +64,7 @@ export async function dashboard(el) {
               <span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${a.subject}</b><span class="muted small ellipsis" style="display:block">${a.related_to || '—'}</span></span>
               <span class="small nowrap" style="color:${late ? 'var(--red)' : 'var(--muted)'};font-weight:650">${a.due_date ? fmt.date(a.due_date) : 'Tanpa tanggal'}</span></a></li>`;
           })}</ul>` : emptyState({ icon: 'calendar', title: 'Tidak ada aktivitas terbuka' })}</div></div>` : ''}
-        <div class="card"><div class="card-head"><div><h3>Workspace</h3><p>${me.organization.name}</p></div>${me.can_manage_settings ? html`<a class="btn sm" href="/admin">${icon('settings', 'sm')} Kelola</a>` : ''}</div>
+        <div class="card"><div class="card-head"><div><h3>${ws ? ws.name : 'Workspace'}</h3><p>${me.organization.name}</p></div>${me.can_manage_settings ? html`<a class="btn sm" href="/admin">${icon('settings', 'sm')} Kelola</a>` : ''}</div>
           <div class="card-body"><dl class="kv"><dt>Peran Anda</dt><dd>${me.membership.is_admin ? 'Administrator' : 'Anggota'}</dd>
             <dt>Anggota aktif</dt><dd>${fmt.number(d.workspace.members)}</dd><dt>Modul aktif</dt><dd>${fmt.number(d.workspace.enabled_modules)}</dd><dt>Versi platform</dt><dd>ORVA ${me.platform_version}</dd></dl>
             <div class="row wrap" style="margin-top:14px">${enabled.map((m) => html`<a class="badge plain" href="${m.route}" style="height:28px">${m.name} · v${m.version}</a>`)}</div></div></div>

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleIdentityApi } from '../platform/api/identity.mjs';
+import { handleWorkspaceApi } from '../platform/api/workspaces.mjs';
 import { handleConsoleApi } from '../platform/api/console.mjs';
 import { handleCompanyApi } from '../platform/api/company.mjs';
 import { implementedModules, initModules, manifests } from '../platform/modules.mjs';
@@ -67,6 +68,7 @@ function redirect(res, location) {
 }
 
 async function handleApi(req, res, pathname) {
+  if (await handleWorkspaceApi(req, res, pathname)) return true;
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
   if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
   if (await handleRegistryApi(req, res, pathname)) return true;

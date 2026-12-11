@@ -83,9 +83,10 @@
   <thead><tr><th>Konsep</th><th>Arti</th><th>Contoh</th></tr></thead>
   <tbody>
     <tr><td>Organisasi (perusahaan)</td><td>Satu entitas usaha dengan data, logo, mata uang dan modul sendiri. Data antar organisasi tidak tercampur.</td><td>LogiSource Digital</td></tr>
+    <tr><td>Workspace</td><td>Kelompok project/modul. Semua modul ERP ada di workspace <b>Corporate ERP</b>; project lain dapat dikelompokkan di workspace sendiri. Workspace hanya pengelompokan, akses tetap per project.</td><td>Corporate ERP, LogiSource</td></tr>
     <tr><td>Modul</td><td>Aplikasi bisnis yang bisa diaktifkan per organisasi.</td><td>CRM, Sales, Inventory, Finance</td></tr>
     <tr><td>Pengguna</td><td>Akun login. Satu pengguna bisa menjadi anggota beberapa organisasi.</td><td>budi@perusahaan.com</td></tr>
-    <tr><td>Akses modul</td><td>Daftar modul yang boleh dibuka seorang pengguna.</td><td>Sales dan CRM saja</td></tr>
+    <tr><td>Akses modul</td><td>Daftar modul yang boleh dibuka seorang pengguna, boleh dari workspace yang berbeda. Bisa diberikan langsung atau lewat <b>Access Group</b>.</td><td>Sales dan CRM saja</td></tr>
     <tr><td>Role</td><td>Kumpulan izin: Lihat, Buat, Ubah, Hapus, Export, Approve per modul, plus data sensitif, aksi khusus dan cakupan data.</td><td>Supervisor Gudang</td></tr>
     <tr><td>Administrator organisasi</td><td>Pengguna dengan akses penuh ke semua modul organisasinya, tidak dibatasi role.</td><td>Pemilik usaha, manajer IT</td></tr>
     <tr><td>Versi modul</td><td>Setiap modul punya versi sendiri (0.F.I.X) dan catatan rilis.</td><td>Sales 0.3.3.0</td></tr>
@@ -129,7 +130,8 @@
 <table>
   <thead><tr><th>Bagian</th><th>Letak</th><th>Fungsi</th></tr></thead>
   <tbody>
-    <tr><td>Launcher aplikasi</td><td>Ikon kotak-kotak, kiri atas</td><td>Daftar semua modul yang boleh Anda buka; tandai bintang untuk favorit</td></tr>
+    <tr><td>Launcher aplikasi</td><td>Ikon kotak-kotak, kiri atas</td><td>Daftar modul workspace aktif yang boleh Anda buka; tab di atas untuk pindah workspace; tandai bintang untuk favorit</td></tr>
+    <tr><td>Pemilih workspace</td><td>Di samping logo orva</td><td>Pindah workspace (mis. Corporate ERP); dashboard, launcher dan sidebar mengikuti workspace yang dipilih</td></tr>
     <tr><td>Pencarian</td><td>Tengah atas (Ctrl K)</td><td>Cari customer, dokumen, produk, kendaraan, tiket, kampanye, menu</td></tr>
     <tr><td>Beranda</td><td>Ikon rumah</td><td>Kembali ke Main Dashboard</td></tr>
     <tr><td>Notifikasi</td><td>Ikon lonceng</td><td>Persetujuan yang menunggu, dokumen berakhir, slip gaji, tiket, dll.</td></tr>
@@ -163,7 +165,8 @@
       <li><b>Cakupan Data</b>: Semua data perusahaan atau Hanya data sendiri (leads, opportunity, quotation, SO, kendaraan pengemudi, dokumen, langganan, rental).</li>
     </ul>
   </li>
-  <li><b>Pengguna</b>: Settings Center → Users → Add User. Isi nama, email, password awal (min. 14 karakter), pilih role dan centang modul yang boleh dibuka. Pengguna tanpa role memakai izin standar (Lihat, Buat, Ubah).</li>
+  <li><b>Pengguna</b>: Settings Center → Users → Add User. Isi nama, email, password awal (min. 14 karakter), pilih role dan centang project yang boleh dibuka; daftar project dikelompokkan per workspace, jadi satu pengguna bisa mendapat project dari beberapa workspace. Pengguna tanpa role memakai izin standar (Lihat, Buat, Ubah).</li>
+  <li><b>Access Groups</b> (opsional): Settings Center → Access Groups → New Group. Satu grup berisi beberapa project dan anggota; semua anggota otomatis mendapat project tersebut. Cocok untuk tim, mis. “Tim Helpdesk”.</li>
   <li><b>Email keluar (SMTP)</b>: Settings Center → Outgoing Mail. Tambahkan server SMTP dan alamat pengirim, lalu tes koneksi. Tanpa SMTP, email quotation/invoice, balasan helpdesk dan kampanye marketing tidak terkirim. Riwayat kiriman ada di Pengaturan → Log Email.</li>
 </ol>
 <h3>Pemilik platform (ORVA Owner)</h3>
@@ -173,6 +176,8 @@
   <li><b>Settings Center → Users / Roles &amp; Permissions</b>: pilih perusahaan di kotak <i>Active Organization</i> (sidebar kiri), lalu kelola pengguna dan role perusahaan itu.</li>
   <li><b>Menu profil → Organisasi</b>: pindah ke perusahaan lain tempat Anda menjadi administrator (mis. <b>Orva Company</b>) untuk melihat dan mengerjakan datanya langsung.</li>
   <li><b>Registry Modul</b>: versi, catatan rilis dan status setiap modul untuk semua perusahaan.</li>
+  <li><b>Settings Center → Workspaces</b>: buat workspace baru (New Workspace), aktifkan workspace untuk perusahaan yang dipilih, dan pindahkan project ke workspace lain (Project placement). Workspace utama Corporate ERP tidak dapat dihapus atau dinonaktifkan. Workspace kosong hanya terlihat oleh ORVA Owner.</li>
+  <li><b>Owner baru</b>: email yang didaftarkan pengelola server sebagai ORVA Owner otomatis menjadi owner saat akunnya dibuat. Pemilik email dapat mengaktifkan akunnya sendiri di halaman login → <i>Aktivasi akun owner</i> dengan kode aktivasi dari pengelola server.</li>
 </ul>
 <p><b>Pengaturan lain di Settings Center</b>: mata uang &amp; kurs (Currencies &amp; Rates), pengaturan organisasi per modul (Organization Settings), dan jejak audit (Audit Trail) yang mencatat setiap perubahan administrasi.</p>
 <div class="note"><b>Tips keamanan</b>: beri role administrator hanya ke 1–2 orang. Untuk staf, buat role sesuai jabatan dan aktifkan Cakupan Data "Hanya data sendiri" untuk sales atau pengemudi.</div>

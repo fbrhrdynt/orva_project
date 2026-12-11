@@ -76,6 +76,7 @@ Rules for modules:
   other module's exported `contract` or domain events (`publish` /
   `subscribe` in `apps/platform/lib/audit.mjs`).
 - Declare required modules in `requires` (start-up checks they exist).
+- Optional `workspace` (e.g. `"logisource"`): pins the module to a workspace. Without it a new module starts in Corporate ERP and the owner can move it in Settings Center → Workspaces. Sessions only include modules whose workspace is active and enabled for the organization; members get modules through direct access or access groups.
 - Routes must be unique and may not use platform paths (`/assets`, `/api`,
   `/admin`, `/login`, `/settings`, ...).
 - Applied migrations are never edited; add a new file instead.
