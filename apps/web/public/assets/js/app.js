@@ -21,6 +21,13 @@ import * as fleet from './views/fleet.js';
 import * as subscriptions from './views/subscriptions.js';
 import * as documents from './views/documents.js';
 import * as marketing from './views/marketing.js';
+import * as utilities from './views/utilities.js';
+import * as links from './views/links.js';
+import * as snippets from './views/snippets.js';
+import * as verification from './views/verification.js';
+import * as developer from './views/developer.js';
+import * as lab from './views/lab.js';
+import * as migration from './views/migration.js';
 // @modules:imports (scripts/new-module.mjs adds module views above this line)
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
@@ -76,6 +83,13 @@ fleet.routes(route, guard);
 subscriptions.routes(route, guard);
 documents.routes(route, guard);
 marketing.routes(route, guard);
+utilities.routes(route, guard);
+links.routes(route, guard);
+snippets.routes(route, guard);
+verification.routes(route, guard);
+developer.routes(route, guard);
+lab.routes(route, guard);
+migration.routes(route, guard);
 // @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
 let renderSeq = 0;

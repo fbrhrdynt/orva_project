@@ -41,9 +41,9 @@ export function extractLinks(body) {
 
 /**
  * Render a campaign body to { html, text } for one recipient.
- * opts: { vars, link(position, url) → href, org, unsubscribeUrl, pixelUrl, preheader }
+ * opts: { vars, link(position, url) → href, org, unsubscribeUrl, pixelUrl, preheader, reason (footer text) }
  */
-export function renderEmail(body, { vars = {}, link = (i, u) => u, org = {}, unsubscribeUrl = '#', pixelUrl = '', preheader = '' } = {}) {
+export function renderEmail(body, { vars = {}, link = (i, u) => u, org = {}, unsubscribeUrl = '#', pixelUrl = '', preheader = '', reason = '' } = {}) {
   // Without a person's name the greeting falls back to the polite form.
   const first = String(vars.name || '').trim().split(/\s+/)[0] || 'Bapak/Ibu';
   const fields = { name: String(vars.name || '').trim() || 'Bapak/Ibu', first_name: first, company: vars.company || '', email: vars.email || '' };
@@ -79,7 +79,7 @@ export function renderEmail(body, { vars = {}, link = (i, u) => u, org = {}, uns
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e4eaf1">
 <tr><td style="background:#1A2334;padding:16px 24px;color:#ffffff;font-weight:800;font-size:16px">${esc(org.name || '')}</td></tr>
 <tr><td style="padding:28px 24px;font-size:15px;line-height:1.6">${html.join('\n')}</td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid #e4eaf1;font-size:12px;color:#6b7a90;line-height:1.5">${footer}<br>Anda menerima email ini karena terdaftar di daftar ${esc(org.name || 'kami')}. <a href="${esc(unsubscribeUrl)}" style="color:#6b7a90">Berhenti berlangganan</a></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e4eaf1;font-size:12px;color:#6b7a90;line-height:1.5">${footer}<br>${reason ? esc(reason) : `Anda menerima email ini karena terdaftar di daftar ${esc(org.name || 'kami')}.`} <a href="${esc(unsubscribeUrl)}" style="color:#6b7a90">Berhenti berlangganan</a></td></tr>
 </table></td></tr></table>${pixelUrl ? `<img src="${esc(pixelUrl)}" width="1" height="1" alt="" style="display:block;border:0">` : ''}</body></html>`,
     text: `${textOut.join('\n\n')}\n\n--\n${org.name || ''}${address ? ` · ${address}` : ''}\nBerhenti berlangganan: ${unsubscribeUrl}\n`,
   };

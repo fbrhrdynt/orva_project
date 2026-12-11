@@ -1,0 +1,26 @@
+{
+  "key": "utilities",
+  "name": "Utilities",
+  "description": "Tools teks & data, QR generator dan PDF tools",
+  "route": "/utilities",
+  "category": "utilities",
+  "icon": "grid",
+  "color": "violet",
+  "order": 300,
+  "workspace": "toolkit",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan tools.febro.id, qr.febro.id dan convert.febro.id ke ORVA.",
+        "Tools teks & data di browser: JSON (format, minify, validasi), Base64, URL encode, hash SHA-1/256/512, UUID, password, JWT decoder, timestamp, ubah huruf dan statistik teks.",
+        "QR generator: URL, teks, Wi-Fi, vCard, email, telepon, WhatsApp; warna, ukuran, tingkat koreksi; unduh PNG/SVG; pustaka QR tersimpan.",
+        "PDF tools: gabung PDF, ambil halaman, putar halaman, gambar ke PDF, teks ke PDF. File tidak disimpan di server."
+      ]
+    }
+  ]
+}

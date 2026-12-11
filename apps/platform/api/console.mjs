@@ -16,6 +16,9 @@ const CATEGORY_LABELS = {
   operations: 'Operations & Assets',
   people: 'People',
   projects: 'Projects & Productivity',
+  utilities: 'Utilities',
+  sharing: 'Links & Sharing',
+  developer: 'Developer',
   platform: 'Platform',
 };
 

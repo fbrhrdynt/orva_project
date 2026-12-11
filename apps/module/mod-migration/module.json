@@ -1,0 +1,25 @@
+{
+  "key": "migration",
+  "name": "Migration Center",
+  "description": "Pindahan aplikasi lama ke ORVA: pengguna lama, peta subdomain dan email pengumuman",
+  "route": "/migration",
+  "category": "platform",
+  "icon": "repeat",
+  "color": "blue",
+  "order": 360,
+  "workspace": "toolkit",
+  "requires": ["marketing"],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Daftar pengguna aplikasi lama (nama, email, asal aplikasi, tanggal daftar) untuk dihubungi saat pindah ke ORVA.",
+        "Peta subdomain lama → halaman ORVA dengan status: masih jalan, siap redirect, sudah redirect, boleh dihapus, harus tetap.",
+        "Email pengumuman perpindahan: template siap pakai, variabel nama, uji kirim, kirim ke semua atau per aplikasi, status kirim per penerima dan berhenti berlangganan."
+      ]
+    }
+  ]
+}

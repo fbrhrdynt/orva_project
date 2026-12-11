@@ -67,7 +67,14 @@ function redirect(res, location) {
   res.end();
 }
 
+// Public API (/api/public/v1/*): callable from any origin, authenticated by API key, no cookies.
+const PUBLIC_API_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' };
+
 async function handleApi(req, res, pathname) {
+  if (pathname.startsWith('/api/public/')) {
+    for (const [k, v] of Object.entries(PUBLIC_API_HEADERS)) res.setHeader(k, v);
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
+  }
   if (await handleWorkspaceApi(req, res, pathname)) return true;
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
   if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
@@ -117,6 +124,11 @@ const server = http.createServer(async (req, res) => {
     if (APP_ROUTES.some((re) => re.test(pathname))) {
       if (!(await getSession(req))) return redirect(res, '/login?next=' + encodeURIComponent(pathname + url.search));
       return sendFile(req, res, path.join(publicDir, 'app.html'), { csp: true });
+    }
+
+    // Public pages of modules (short links, document verification, shared snippets, unsubscribe).
+    for (const m of implementedModules) {
+      if (m.handlePublic && await m.handlePublic(req, res, pathname, url)) return;
     }
 
     // Static assets (file names carry no hash, so browsers revalidate them).

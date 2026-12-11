@@ -1,0 +1,25 @@
+{
+  "key": "lab",
+  "name": "Lab & Docs",
+  "description": "Katalog project, eksperimen dan dokumentasi; bisa dipublikasikan",
+  "route": "/lab",
+  "category": "developer",
+  "icon": "target",
+  "color": "amber",
+  "order": 350,
+  "workspace": "toolkit",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan lab.febro.id dan docs.febro.id ke ORVA; isi katalog dan dokumentasi lama ikut dipindahkan.",
+        "Project, eksperimen dan artikel dokumentasi dengan status, tag, tautan demo/repo dan isi panjang.",
+        "Halaman katalog publik opsional per organisasi: /share/lab/<organisasi>."
+      ]
+    }
+  ]
+}

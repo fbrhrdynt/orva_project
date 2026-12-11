@@ -1,0 +1,32 @@
+{
+  "key": "verification",
+  "name": "Document Verification",
+  "description": "Terbitkan PDF dengan QR verifikasi dan halaman cek keaslian publik",
+  "route": "/verification",
+  "category": "sharing",
+  "icon": "shield",
+  "color": "green",
+  "order": 330,
+  "workspace": "toolkit",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "actions": [
+      { "key": "verification.documents.issue", "label": "Terbitkan dokumen terverifikasi", "routes": ["POST /documents/:id/issue"] },
+      { "key": "verification.documents.revoke", "label": "Cabut dokumen", "routes": ["POST /documents/:id/revoke"] }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan verify.febro.id ke ORVA; dokumen lama tetap terverifikasi dengan nomor yang sama di orva.febro.id/v/<nomor>.",
+        "Unggah PDF, atur posisi QR (preset atau geser), pratinjau hasil, lalu terbitkan; nomor dokumen, masa berlaku dan catatan.",
+        "Halaman verifikasi publik: status, penerbit, waktu, SHA-256, dan cek file langsung di browser (file tidak diunggah).",
+        "Cabut dokumen dengan alasan, riwayat pengecekan, jumlah dilihat."
+      ]
+    }
+  ]
+}

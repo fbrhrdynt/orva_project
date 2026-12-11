@@ -1,0 +1,20 @@
+/* Public pages (verification, shared snippets, unsubscribe). */
+body.pub { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+.pub-top { height: 56px; display: flex; align-items: center; padding: 0 20px; background: var(--navy); }
+.pub-main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+.pub-main.wide { max-width: 960px; }
+.pub-foot { text-align: center; color: var(--subtle); font-size: 12px; padding: 18px; }
+.pub-card { padding: 28px; text-align: center; }
+.pub-card h1 { font-size: 20px; margin: 10px 0 6px; }
+.pub-icon { width: 46px; height: 46px; border-radius: 50%; margin: 0 auto; background: var(--slate-bg, #eef1f6); position: relative; }
+.pub-icon.good { background: #e4f4ec; } .pub-icon.good::after { content: '✓'; color: #217a4f; }
+.pub-icon.bad { background: #fdecec; } .pub-icon.bad::after { content: '!'; color: #c4322f; }
+.pub-icon.warn { background: #fff3e0; } .pub-icon.warn::after { content: '!'; color: #b8620f; }
+.pub-icon::after { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; color: var(--muted); }
+.pub-kv { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 14px; text-align: left; margin: 18px 0 0; font-size: 13.5px; }
+.pub-kv dt { color: var(--muted); } .pub-kv dd { margin: 0; font-weight: 600; word-break: break-all; }
+.pub-drop { display: block; margin-top: 18px; border: 1.5px dashed var(--border-strong, #c6cdda); border-radius: 12px; padding: 18px; text-align: center; cursor: pointer; color: var(--muted); }
+.pub-drop.over { border-color: var(--blue); background: #f3f6ff; }
+.pub-result { margin-top: 12px; font-weight: 700; }
+.pub-code { text-align: left; margin: 0; padding: 16px 18px; background: #0f1522; color: #e6ebf5; border-radius: 0 0 var(--radius) var(--radius); overflow: auto; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 2; max-height: 70vh; }
+@media (max-width: 560px) { .pub-kv { grid-template-columns: 1fr; gap: 2px; } .pub-kv dd { margin-bottom: 8px; } }

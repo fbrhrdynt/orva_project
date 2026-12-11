@@ -8,6 +8,7 @@
 //   summary(session)          dashboard KPIs for the Console (optional)
 //   search(session, q)        global search results (optional)
 //   init()                    register event subscribers (optional)
+//   handlePublic(req,res,path,url) signed-out GET pages outside /api (optional)
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadManifests } from './registry.mjs';

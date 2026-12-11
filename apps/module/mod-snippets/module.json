@@ -1,0 +1,25 @@
+{
+  "key": "snippets",
+  "name": "Snippets",
+  "description": "Simpan dan bagikan potongan kode, query dan catatan teknis",
+  "route": "/snippets",
+  "category": "sharing",
+  "icon": "note",
+  "color": "indigo",
+  "order": 320,
+  "workspace": "toolkit",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan snip.febro.id ke ORVA.",
+        "Visibilitas pribadi, satu organisasi, atau publik lewat tautan /share/snippet/<id> (bisa dicabut kapan saja).",
+        "Bahasa, tag, deskripsi, pencarian isi, salin dan unduh, tampilan raw untuk snippet publik."
+      ]
+    }
+  ]
+}

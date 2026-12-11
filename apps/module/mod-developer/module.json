@@ -1,0 +1,25 @@
+{
+  "key": "developer",
+  "name": "Developer API",
+  "description": "API key, API publik (UUID, QR, short link, verifikasi) dan dokumentasi",
+  "route": "/developer",
+  "category": "developer",
+  "icon": "kanban",
+  "color": "slate",
+  "order": 340,
+  "workspace": "toolkit",
+  "requires": ["links", "verification"],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan api.febro.id dan docs.febro.id ke ORVA: /api/public/v1 dengan CORS.",
+        "API key per pengguna dengan cakupan (QR, short link, verifikasi), masa berlaku opsional, pencabutan dan statistik pemakaian.",
+        "Referensi API dengan contoh curl/JavaScript dan file OpenAPI 3."
+      ]
+    }
+  ]
+}

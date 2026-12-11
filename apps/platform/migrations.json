@@ -40,6 +40,14 @@
     "module/mod-fleet/migrations/100_fleet_foundation.sql",
     "module/mod-subscriptions/migrations/100_subscriptions_foundation.sql",
     "module/mod-documents/migrations/100_documents_foundation.sql",
-    "module/mod-marketing/migrations/100_marketing_foundation.sql"
+    "module/mod-marketing/migrations/100_marketing_foundation.sql",
+    "platform/migrations/108_toolkit_workspace.sql",
+    "module/mod-utilities/migrations/100_utilities_foundation.sql",
+    "module/mod-links/migrations/100_links_foundation.sql",
+    "module/mod-snippets/migrations/100_snippets_foundation.sql",
+    "module/mod-verification/migrations/100_verification_foundation.sql",
+    "module/mod-developer/migrations/100_developer_foundation.sql",
+    "module/mod-lab/migrations/100_lab_foundation.sql",
+    "module/mod-migration/migrations/100_migration_foundation.sql"
   ]
 }

@@ -190,7 +190,7 @@ export function launcherContent({ inline = false } = {}) {
     return m.accessible ? html`<a class="app-tile" href="${m.route}" data-app="${m.module_key}" data-name="${(m.name + ' ' + m.description).toLowerCase()}">${inner}</a>`
       : html`<div class="app-tile locked" data-name="${(m.name + ' ' + m.description).toLowerCase()}" title="${planned ? 'Modul ini masih dalam roadmap ORVA' : 'Modul belum diaktifkan untuk organisasi atau akun Anda'}">${inner}</div>`;
   };
-  const ORDER = ['sales_customers', 'finance', 'supply_chain', 'operations', 'people', 'projects', 'platform'];
+  const ORDER = ['sales_customers', 'finance', 'supply_chain', 'operations', 'people', 'projects', 'utilities', 'sharing', 'developer', 'platform'];
   cats.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   for (const c of cats) c.items.sort((a, b) => Number(b.accessible) - Number(a.accessible) || a.sort_order - b.sort_order);
   return html`

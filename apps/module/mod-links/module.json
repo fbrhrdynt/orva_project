@@ -1,0 +1,30 @@
+{
+  "key": "links",
+  "name": "Short Links",
+  "description": "URL pendek dengan alias, masa aktif, QR dan statistik klik",
+  "route": "/links",
+  "category": "sharing",
+  "icon": "link",
+  "color": "teal",
+  "order": 310,
+  "workspace": "toolkit",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "access": {
+    "scopes": [
+      { "resource": "links.links", "label": "Short link", "hint": "Hanya link buatan pengguna sendiri" }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Pindahan short.febro.id ke ORVA; link lama tetap memakai kode yang sama di orva.febro.id/s/<kode>.",
+        "Alias sendiri, masa aktif atau tanpa batas, ubah tujuan, nonaktifkan/aktifkan lagi.",
+        "Statistik klik harian, QR untuk setiap link, pencarian dan filter status."
+      ]
+    }
+  ]
+}

@@ -94,7 +94,15 @@ export async function getSession(req) {
   if (!token) return null;
   let claims;
   try { claims = verifyToken(token); } catch { return null; }
+  req._orvaSession = await sessionFor(claims.sub, claims.organization_id, claims);
+  return req._orvaSession;
+}
 
+/**
+ * Session context for a user in an organization (active user, membership and
+ * organization), as getSession builds it. Also used for API keys.
+ */
+export async function sessionFor(userId, organizationId, claims = null) {
   const { rows } = await pool.query(
     `SELECT u.id, u.email, u.full_name, u.is_platform_owner, u.status AS user_status,
             m.id AS membership_id, m.role, m.role_id, m.status AS membership_status,
@@ -104,7 +112,7 @@ export async function getSession(req) {
        JOIN core.memberships m ON m.user_id = u.id
        JOIN core.organizations o ON o.id = m.organization_id
       WHERE u.id = $1 AND m.organization_id = $2`,
-    [claims.sub, claims.organization_id],
+    [userId, organizationId],
   );
   const row = rows[0];
   if (!row || row.user_status !== 'active' || row.membership_status !== 'active' || row.organization_status !== 'active') return null;
@@ -146,7 +154,7 @@ export async function getSession(req) {
     for (const f of fields.rows) fieldPolicies.set(`${f.resource_key}.${f.field_key}`, f.policy === 'masked' ? 'hidden' : f.policy);
   }
 
-  req._orvaSession = {
+  return {
     claims,
     user: { id: row.id, email: row.email, full_name: row.full_name, is_platform_owner: isOwner },
     organization: { id: row.organization_id, name: row.organization_name, slug: row.organization_slug, profile: row.organization_profile || {} },
@@ -158,7 +166,6 @@ export async function getSession(req) {
     deniedActions,
     fieldPolicies,
   };
-  return req._orvaSession;
 }
 
 /**
