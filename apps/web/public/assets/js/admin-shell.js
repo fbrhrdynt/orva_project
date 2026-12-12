@@ -7,7 +7,7 @@ import { loadMe, topbarTemplate, bindTopbar } from './shell.js';
 const PAGE_ICONS = {
   overview: 'home', companies: 'building', organization: 'settings', users: 'users', security: 'shield',
   currencies: 'money', email: 'mail', automation: 'repeat', technical: 'layers', modules: 'grid', audit: 'clock',
-  workspaces: 'layers', groups: 'users',
+  workspaces: 'layers', groups: 'users', demo: 'send',
 };
 
 (async function mount() {

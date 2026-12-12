@@ -52,6 +52,7 @@
     "module/mod-connected/migrations/100_connected_foundation.sql",
     "module/mod-connected/migrations/101_connected_accounts.sql",
     "platform/migrations/109_space_workspace.sql",
-    "module/mod-connected/migrations/102_connected_app_workspace.sql"
+    "module/mod-connected/migrations/102_connected_app_workspace.sql",
+    "platform/migrations/110_portal_google_demo.sql"
   ]
 }

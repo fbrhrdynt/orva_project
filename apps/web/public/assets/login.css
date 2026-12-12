@@ -23,3 +23,8 @@ body.auth { display: grid; grid-template-columns: minmax(380px, 46%) 1fr; min-he
   .auth-side { display: none; }
   .auth-brand.mobile { display: block; }
 }
+
+.auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 46px; margin: 16px 0 0; background: #fff; border: 1px solid var(--border, #d9dee7); border-radius: 10px; color: var(--text, #1a2334); font-weight: 700; text-decoration: none; }
+.auth-google:hover { border-color: var(--blue, #4263d6); }
+.auth-sep { display: flex; align-items: center; gap: 12px; color: var(--muted, #5e6a80); font-size: 13px; margin: 16px 0 4px; }
+.auth-sep::before, .auth-sep::after { content: ''; flex: 1; border-top: 1px solid var(--border, #d9dee7); }

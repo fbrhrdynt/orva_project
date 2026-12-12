@@ -45,6 +45,22 @@ form.addEventListener('submit', async (e) => {
 });
 form.email.focus();
 
+// Google sign-in (shown when configured) and its error messages.
+const GOOGLE_ERRORS = {
+  google: 'Login Google tidak berhasil. Coba lagi.',
+  google_closed: 'Pendaftaran dengan Google belum dibuka.',
+  google_disabled: 'Login Google belum diaktifkan.',
+  google_disabled_account: 'Akun ini dinonaktifkan. Hubungi administrator.',
+};
+const errParam = new URLSearchParams(location.search).get('error');
+if (GOOGLE_ERRORS[errParam]) { error.textContent = GOOGLE_ERRORS[errParam]; error.classList.remove('hidden'); }
+fetch('/api/auth/google/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => {
+  if (!s.enabled) return;
+  const g = document.getElementById('google');
+  g.href = `/api/auth/google/start?next=${encodeURIComponent(nextUrl())}`;
+  g.classList.remove('hidden'); document.getElementById('google-sep').classList.remove('hidden');
+}).catch(() => {});
+
 // Owner activation (email recorded with scripts/owner-invite.mjs + activation code).
 const ownerForm = document.getElementById('owner-form');
 const ownerError = document.getElementById('owner-error');

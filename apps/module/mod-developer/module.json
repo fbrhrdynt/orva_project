@@ -3,12 +3,15 @@
   "name": "Developer API",
   "description": "API key, API publik (UUID, QR, short link, verifikasi) dan dokumentasi",
   "route": "/developer",
-  "category": "developer",
+  "category": "tools",
   "icon": "kanban",
   "color": "slate",
   "order": 340,
-  "workspace": "toolkit",
-  "requires": ["links", "verification"],
+  "workspace": "logisource",
+  "requires": [
+    "links",
+    "verification"
+  ],
   "entry": "api/module.mjs",
   "version": "0.1.0.0",
   "changelog": [

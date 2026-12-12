@@ -72,7 +72,7 @@ const CONSOLE_NAV = () => [
   ] },
   { label: state.workspace ? state.workspace.name : 'Modul aktif', items: workspaceModules().filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
   ...(externalApps().length ? [{ label: 'Aplikasi eksternal', items: externalApps().map((x) => ({ label: x.name, href: x.url, icon: x.icon, external: true })) }] : []),
-  { label: 'Pengaturan', items: [
+  { label: 'Pengaturan', when: () => !state.me.portal, items: [
     { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
     ...(state.me.membership.is_admin ? [{ label: 'Log Email', href: '/settings/email', icon: 'mail', match: /^\/settings\/email/ }] : []),
     ...(state.me.can_manage_settings ? [{ label: 'Registry Modul', href: '/settings/modules', icon: 'layers', match: /^\/settings\/modules/ }, { label: 'Settings Center', href: '/admin', icon: 'settings', external: true }] : []),
@@ -193,7 +193,7 @@ export function launcherContent({ inline = false } = {}) {
     return m.accessible ? html`<a class="app-tile" href="${m.route}" data-app="${m.module_key}" data-name="${(m.name + ' ' + m.description).toLowerCase()}">${inner}</a>`
       : html`<div class="app-tile locked" data-name="${(m.name + ' ' + m.description).toLowerCase()}" title="${planned ? 'Modul ini masih dalam roadmap ORVA' : 'Modul belum diaktifkan untuk organisasi atau akun Anda'}">${inner}</div>`;
   };
-  const ORDER = ['sales_customers', 'finance', 'supply_chain', 'operations', 'people', 'projects', 'utilities', 'sharing', 'developer', 'platform'];
+  const ORDER = ['sales_customers', 'finance', 'supply_chain', 'operations', 'people', 'projects', 'tools', 'utilities', 'sharing', 'developer', 'platform'];
   cats.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   for (const c of cats) c.items.sort((a, b) => Number(b.accessible) - Number(a.accessible) || a.sort_order - b.sort_order);
   return html`
@@ -340,7 +340,7 @@ function openUserMenu(anchor) {
     { heading: me.user.email },
     { heading: 'Organisasi' }, ...orgItems,
     { sep: true },
-    { label: 'Profil Perusahaan', icon: 'building', action: () => go('/settings/company') },
+    ...(me.portal ? [] : [{ label: 'Profil Perusahaan', icon: 'building', action: () => go('/settings/company') }]),
     { label: 'Panduan Pengguna (PDF)', icon: 'download', action: downloadUserGuide },
     ...(me.can_manage_settings ? [{ label: 'Settings Center', icon: 'settings', action: () => { location.href = '/admin'; } }] : []),
     { label: 'Keluar', icon: 'logout', action: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {}); location.href = '/login'; } },

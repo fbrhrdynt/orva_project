@@ -108,7 +108,7 @@ async function login(req,res){
     `SELECT u.id,u.email,u.full_name,u.password_hash,u.status AS user_status,u.is_platform_owner,
             m.organization_id,m.role,o.name AS organization_name
        FROM core.users u
-       JOIN core.memberships m ON m.user_id=u.id AND m.status='active'
+       JOIN core.memberships m ON m.user_id=u.id AND m.status='active' AND (m.expires_at IS NULL OR m.expires_at>now())
        JOIN core.organizations o ON o.id=m.organization_id AND o.status='active'
       WHERE u.email=$1
       ORDER BY (m.organization_id=u.last_organization_id) DESC NULLS LAST, m.created_at ASC
@@ -130,7 +130,7 @@ async function switchOrganization(req,res){
   if(!uuid(b.organization_id)){send(res,422,{error:'Organisasi tidak valid.'});return;}
   const q=await pool.query(
     `SELECT m.role,o.id,o.name FROM core.memberships m JOIN core.organizations o ON o.id=m.organization_id
-      WHERE m.user_id=$1 AND m.organization_id=$2 AND m.status='active' AND o.status='active'`,[s.user.id,b.organization_id]);
+      WHERE m.user_id=$1 AND m.organization_id=$2 AND m.status='active' AND (m.expires_at IS NULL OR m.expires_at>now()) AND o.status='active'`,[s.user.id,b.organization_id]);
   if(!q.rowCount){send(res,403,{error:'Anda bukan anggota aktif organisasi tersebut.'});return;}
   await pool.query('UPDATE core.users SET last_organization_id=$2 WHERE id=$1',[s.user.id,b.organization_id]);
   setSessionCookie(res,issueToken(sessionClaims(s.user,b.organization_id,q.rows[0].role)));

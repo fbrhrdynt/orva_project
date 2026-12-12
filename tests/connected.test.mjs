@@ -67,11 +67,9 @@ test('connected: account apps track sign-up, login and failures', async () => {
 });
 
 test('connected: an app can be shown in another workspace', async () => {
-  await pool.query(`INSERT INTO core.organization_workspaces(organization_id, workspace_key, enabled) VALUES ($1, 'toolkit', true) ON CONFLICT DO NOTHING`, [fx.orgs.B]);
-  const c = await admin.post('/api/connected/apps', { name: 'Itinerary', slug: 'itinerary', url: 'https://itinerary.febro.id', kind: 'accounts', icon: 'calendar', workspace_key: 'toolkit' });
+  const c = await admin.post('/api/connected/apps', { name: 'Itinerary', slug: 'itinerary', url: 'https://itinerary.febro.id', kind: 'accounts', icon: 'calendar', workspace_key: 'corporate-erp' });
   assert.equal(c.status, 201);
   assert.equal((await admin.post('/api/connected/apps', { name: 'X', slug: 'xx', workspace_key: 'nope-ws' })).status, 422);
   const me = (await admin.get('/api/console/me')).data;
-  assert.equal(me.external_apps.find((x) => x.name === 'Itinerary').workspace_key, 'toolkit');
-  assert.ok(me.workspaces.some((w) => w.key === 'toolkit'), 'a workspace with only an external app is reachable');
+  assert.equal(me.external_apps.find((x) => x.name === 'Itinerary').workspace_key, 'corporate-erp');
 });

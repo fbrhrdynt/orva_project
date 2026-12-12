@@ -3,17 +3,21 @@
   "name": "Short Links",
   "description": "URL pendek dengan alias, masa aktif, QR dan statistik klik",
   "route": "/links",
-  "category": "sharing",
+  "category": "tools",
   "icon": "link",
   "color": "teal",
   "order": 310,
-  "workspace": "toolkit",
+  "workspace": "logisource",
   "requires": [],
   "entry": "api/module.mjs",
   "version": "0.1.0.0",
   "access": {
     "scopes": [
-      { "resource": "links.links", "label": "Short link", "hint": "Hanya link buatan pengguna sendiri" }
+      {
+        "resource": "links.links",
+        "label": "Short link",
+        "hint": "Hanya link buatan pengguna sendiri"
+      }
     ]
   },
   "changelog": [

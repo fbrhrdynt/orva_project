@@ -6,6 +6,7 @@ import { requireSession, modulePermissions, hasModule } from '../lib/session.mjs
 import { implementedModules } from '../modules.mjs';
 import { PLATFORM_VERSION } from '../registry.mjs';
 import { logoUrl } from './company.mjs';
+import { demoRequestFor, googleEnabled } from './portal.mjs';
 
 export { PLATFORM_VERSION };
 
@@ -16,6 +17,7 @@ const CATEGORY_LABELS = {
   operations: 'Operations & Assets',
   people: 'People',
   projects: 'Projects & Productivity',
+  tools: 'Tools & Layanan',
   utilities: 'Utilities',
   sharing: 'Links & Sharing',
   developer: 'Developer',
@@ -27,7 +29,7 @@ async function me(req) {
   const [orgs, modules, prefs, workspaces] = await Promise.all([
     pool.query(
       `SELECT o.id, o.name, m.role FROM core.memberships m JOIN core.organizations o ON o.id = m.organization_id
-        WHERE m.user_id = $1 AND m.status = 'active' AND o.status = 'active' ORDER BY o.name`, [s.user.id]),
+        WHERE m.user_id = $1 AND m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > now()) AND o.status = 'active' ORDER BY o.name`, [s.user.id]),
     pool.query(`SELECT module_key, name, description, route, status, status_message, category, icon, color, sort_order, version, implemented, workspace_key FROM core.modules ORDER BY sort_order, name`),
     pool.query(`SELECT preference_key, preference_value FROM core.user_preferences WHERE user_id = $1`, [s.user.id]),
     pool.query(`SELECT w.key, w.name, w.description, w.icon, w.color, w.is_system FROM core.workspaces w
@@ -38,8 +40,10 @@ async function me(req) {
   // organization (also empty ones, to fill them); others only those holding a module they can open.
   // External apps (modules exporting launcherLinks, e.g. Connected Apps) appear in their module's workspace.
   const externalApps = [];
+  // External apps are links for every member of an organization that runs the module (portal users included).
+  const orgModules = new Set((await pool.query(`SELECT module_key FROM core.organization_modules WHERE organization_id = $1 AND enabled`, [s.organization.id])).rows.map((r) => r.module_key));
   for (const m of implementedModules) {
-    if (!m.launcherLinks || !hasModule(s, m.key)) continue;
+    if (!m.launcherLinks || !orgModules.has(m.key)) continue;
     const ws = modules.rows.find((x) => x.module_key === m.key)?.workspace_key;
     try { for (const l of await m.launcherLinks(s)) externalApps.push({ ...l, workspace_key: l.workspace_key || ws, module_key: m.key }); } catch (error) { console.error(`Launcher links failed for ${m.key}:`, error); }
   }
@@ -53,6 +57,10 @@ async function me(req) {
     user: s.user,
     organization: { id: s.organization.id, name: s.organization.name, profile: s.organization.profile, logo_url: await logoUrl(s.organization.id) },
     membership: { role: s.membership.role, is_admin: s.isOrgAdmin },
+    // Portal users signed up with Google: tools and external apps only, with an ERP demo request.
+    portal: s.membership.role === 'guest' && !s.user.is_platform_owner,
+    demo_request: await demoRequestFor(s.user.id),
+    google_login: googleEnabled(),
     // Role restrictions (Settings Center → Roles): field policies other than visible and blocked actions.
     restrictions: { fields: Object.fromEntries(s.fieldPolicies || []), denied_actions: [...(s.deniedActions || [])] },
     organizations: orgs.rows,

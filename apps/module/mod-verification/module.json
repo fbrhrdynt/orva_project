@@ -3,18 +3,30 @@
   "name": "Document Verification",
   "description": "Terbitkan PDF dengan QR verifikasi dan halaman cek keaslian publik",
   "route": "/verification",
-  "category": "sharing",
+  "category": "tools",
   "icon": "shield",
   "color": "green",
   "order": 330,
-  "workspace": "toolkit",
+  "workspace": "logisource",
   "requires": [],
   "entry": "api/module.mjs",
   "version": "0.1.0.0",
   "access": {
     "actions": [
-      { "key": "verification.documents.issue", "label": "Terbitkan dokumen terverifikasi", "routes": ["POST /documents/:id/issue"] },
-      { "key": "verification.documents.revoke", "label": "Cabut dokumen", "routes": ["POST /documents/:id/revoke"] }
+      {
+        "key": "verification.documents.issue",
+        "label": "Terbitkan dokumen terverifikasi",
+        "routes": [
+          "POST /documents/:id/issue"
+        ]
+      },
+      {
+        "key": "verification.documents.revoke",
+        "label": "Cabut dokumen",
+        "routes": [
+          "POST /documents/:id/revoke"
+        ]
+      }
     ]
   },
   "changelog": [

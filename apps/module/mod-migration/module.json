@@ -7,8 +7,10 @@
   "icon": "repeat",
   "color": "blue",
   "order": 360,
-  "workspace": "toolkit",
-  "requires": ["marketing"],
+  "workspace": "logisource",
+  "requires": [
+    "marketing"
+  ],
   "entry": "api/module.mjs",
   "version": "0.1.0.0",
   "changelog": [

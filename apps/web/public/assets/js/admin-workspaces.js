@@ -141,7 +141,54 @@
     });
   }
 
-  window.OrvaWorkspaces = { loadWorkspaces, loadGroups };
+  // ----------------------------------------------------------- demo requests
+  const STATE = { pending: ['Menunggu', 'off'], approved: ['Aktif', ''], rejected: ['Ditolak', 'off'], expired: ['Berakhir', 'off'], cancelled: ['Dibatalkan', 'off'] };
+  const fmtDate = (d) => (d ? new Date(d).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  async function loadDemo() {
+    const d = await api('/api/admin/demo-requests');
+    const st = d.settings; const orgs = d.organizations;
+    const orgSel = (name, value, empty) => `<select data-set="${name}">${empty ? `<option value="">${empty}</option>` : ''}${orgs.map((o) => `<option value="${o.id}" ${o.id === value ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+    const host = $('demoHost');
+    const pending = d.data.filter((x) => x.state === 'pending');
+    host.innerHTML = `
+      <div class="panel"><div class="panelhead"><div><h2>Google sign-in</h2><div class="small">${st.google_enabled ? 'Aktif: tombol "Masuk dengan Google" tampil di halaman login.' : 'Belum aktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di environment ORVA.'}</div></div><span class="badge${st.google_enabled ? '' : ' off'}">${st.google_enabled ? 'on' : 'off'}</span></div>
+        <div class="grid three"><div class="field"><label>Organisasi untuk pengguna Google baru</label>${orgSel('portal_organization_id', st.portal_organization_id, '— pendaftaran ditutup —')}</div>
+          <div class="field"><label>Organisasi demo ERP</label>${orgSel('demo_organization_id', st.demo_organization_id, 'Orva Company (bawaan)')}</div>
+          <div class="field"><label>Lama demo (hari)</label><input type="number" min="1" max="365" data-set="demo_days" value="${st.demo_days}"></div></div>
+        <div class="notice">Pengguna Google baru masuk ke organisasi di atas dengan peran "Pengguna Google": tools workspace LogiSource dan aplikasi eksternal, tanpa Settings Center dan Connected Apps. Daftar tools diatur di Access Groups → "Pengguna Google".</div>
+        <div class="form-actions"><button class="btn" data-demo="save-settings">Simpan pengaturan</button></div></div>
+      <div class="panel"><div class="panelhead"><div><h2>Permintaan demo</h2><div class="small">${pending.length ? `${pending.length} menunggu persetujuan` : 'Tidak ada yang menunggu'}</div></div></div>
+        <div class="tablewrap"><table><thead><tr><th>Pemohon</th><th>Perusahaan</th><th>Kebutuhan</th><th>Diminta</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+        ${d.data.length ? d.data.map((x) => `<tr><td><b>${esc(x.full_name)}</b><div class="small">${esc(x.email)}${x.phone ? ` · ${esc(x.phone)}` : ''}</div></td>
+          <td>${esc(x.company)}<div class="small">${esc([x.job_title, x.company_size && `${x.company_size} karyawan`].filter(Boolean).join(' · '))}</div></td>
+          <td class="ws-projects small">${esc(x.needs || '—')}</td><td class="small">${fmtDate(x.created_at)}</td>
+          <td><span class="badge ${STATE[x.state][1]}">${STATE[x.state][0]}</span><div class="small">${x.state === 'approved' ? `s.d. ${fmtDate(x.expires_at)}${x.demo_organization ? ` · ${esc(x.demo_organization)}` : ''}` : x.decision_note ? esc(x.decision_note) : ''}</div></td>
+          <td><div class="row-actions">${x.state === 'pending' ? `<button class="btn" data-demo="approve" data-id="${x.id}">Setujui</button><button class="btn danger-outline" data-demo="reject" data-id="${x.id}">Tolak</button>` : x.state === 'approved' ? `<button class="btn danger-outline" data-demo="end" data-id="${x.id}">Akhiri demo</button>` : ''}</div></td></tr>`).join('')
+          : '<tr><td colspan="6" class="empty">Belum ada permintaan demo.</td></tr>'}
+        </tbody></table></div></div>`;
+    host.onclick = async (e) => {
+      const b = e.target.closest('[data-demo]'); if (!b) return;
+      try {
+        if (b.dataset.demo === 'save-settings') {
+          const val = (n) => host.querySelector(`[data-set="${n}"]`).value;
+          await post('/api/admin/portal-settings', 'PUT', { portal_organization_id: val('portal_organization_id') || null, demo_organization_id: val('demo_organization_id') || null, demo_days: Number(val('demo_days')) });
+          toast('Pengaturan disimpan');
+        } else if (b.dataset.demo === 'approve') {
+          const days = prompt('Lama demo (hari):', String(st.demo_days)); if (!days) return;
+          await post(`/api/admin/demo-requests/${b.dataset.id}/approve`, 'POST', { days: Number(days) }); toast('Demo disetujui');
+        } else if (b.dataset.demo === 'reject') {
+          const note = prompt('Alasan (dikirim ke pemohon, boleh kosong):', ''); if (note === null) return;
+          await post(`/api/admin/demo-requests/${b.dataset.id}/reject`, 'POST', { note }); toast('Permintaan ditolak');
+        } else if (b.dataset.demo === 'end') {
+          if (!confirm('Akhiri demo sekarang? Akses pemohon ke organisasi demo langsung berhenti.')) return;
+          await post(`/api/admin/demo-requests/${b.dataset.id}/end`, 'POST', {}); toast('Demo diakhiri');
+        }
+        await loadDemo();
+      } catch (err) { toast(err.message); }
+    };
+  }
+
+  window.OrvaWorkspaces = { loadWorkspaces, loadGroups, loadDemo };
   // Deep links such as /admin#workspaces also work while the page is open.
   window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (titles[p]) showPage(p); });
   const css = document.createElement('style');

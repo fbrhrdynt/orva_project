@@ -105,7 +105,7 @@ export async function getSession(req) {
 export async function sessionFor(userId, organizationId, claims = null) {
   const { rows } = await pool.query(
     `SELECT u.id, u.email, u.full_name, u.is_platform_owner, u.status AS user_status,
-            m.id AS membership_id, m.role, m.role_id, m.status AS membership_status,
+            m.id AS membership_id, m.role, m.role_id, m.status AS membership_status, m.expires_at AS membership_expires_at,
             o.id AS organization_id, o.name AS organization_name, o.slug AS organization_slug,
             o.status AS organization_status, o.profile AS organization_profile
        FROM core.users u
@@ -116,6 +116,7 @@ export async function sessionFor(userId, organizationId, claims = null) {
   );
   const row = rows[0];
   if (!row || row.user_status !== 'active' || row.membership_status !== 'active' || row.organization_status !== 'active') return null;
+  if (row.membership_expires_at && new Date(row.membership_expires_at) <= new Date()) return null;   // e.g. an ended ERP demo
 
   const isOwner = row.is_platform_owner === true;
   const isOrgAdmin = isOwner || ADMIN_ROLES.has(row.role);

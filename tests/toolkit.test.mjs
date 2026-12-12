@@ -12,7 +12,7 @@ let server; let fx; let admin; let member; let anon;
 before(async () => {
   fx = await createFixture();
   server = await startServer();
-  await pool.query(`INSERT INTO core.organization_workspaces(organization_id, workspace_key, enabled) VALUES ($1, 'toolkit', true) ON CONFLICT DO NOTHING`, [fx.orgs.B]);
+  await pool.query(`INSERT INTO core.organization_workspaces(organization_id, workspace_key, enabled) VALUES ($1, 'logisource', true) ON CONFLICT DO NOTHING`, [fx.orgs.B]);
   for (const m of MODS) await pool.query(`INSERT INTO core.organization_modules(organization_id, module_key, enabled) VALUES ($1, $2, true)`, [fx.orgs.B, m]);
   await pool.query(`INSERT INTO core.user_module_access(user_id, organization_id, module_key, can_access) VALUES ($1, $2, 'snippets', true), ($1, $2, 'links', true)`, [fx.users.devB.id, fx.orgs.B]);
   admin = new Client(server.base); await admin.login(fx.users.adminB.email, fx.password);
@@ -31,8 +31,8 @@ const raw = (path, opts = {}) => fetch(server.base + path, { redirect: 'manual',
 
 test('toolkit: modules live in the Toolkit workspace', async () => {
   const me = (await admin.get('/api/console/me')).data;
-  assert.ok(me.workspaces.some((w) => w.key === 'toolkit'));
-  for (const k of MODS) assert.equal(me.modules.find((m) => m.module_key === k).workspace_key, 'toolkit', k);
+  assert.ok(me.workspaces.some((w) => w.key === 'logisource'));
+  for (const k of MODS) assert.equal(me.modules.find((m) => m.module_key === k).workspace_key, 'logisource', k);
   assert.equal((await member.get('/api/utilities/qr-codes')).status, 403, 'member without Utilities access');
 });
 

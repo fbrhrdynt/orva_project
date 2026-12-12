@@ -1,5 +1,5 @@
 // Console views: executive dashboard, applications, notifications.
-import { html, render, icon, api, fmt, $, today, USER_GUIDE } from '../core.js';
+import { html, render, icon, api, fmt, $, today, USER_GUIDE, openModal, busy, toast, toastError } from '../core.js';
 import { pageHeader, kpiCard, formatKpi, barList, columnChart, statusBadge, emptyState, errorState, loadingBlock, moduleIcon } from '../components.js';
 import { state, launcherContent, bindLauncher, moduleMeta, workspaceModules } from '../shell.js';
 
@@ -12,6 +12,7 @@ function greeting() {
 }
 
 export async function dashboard(el) {
+  if (state.me.portal) return portalHome(el);
   const me = state.me;
   const ws = state.workspace;
   const first = me.user.full_name.split(' ')[0];
@@ -112,3 +113,64 @@ export async function notifications(el) {
 }
 
 export { moduleIcon };
+
+// ------------------------------------------------------------ portal home
+// People who signed in with Google: their apps, the tools they can use, and
+// a Corporate ERP demo they can request (the ORVA owner approves it).
+const SIZES = ['1-10', '11-50', '51-200', '201-1000', '1000+'];
+function demoCard(me) {
+  const d = me.demo_request;
+  const demoOrg = d && me.organizations.find((o) => o.id === d.demo_organization_id);
+  const body = !d || ['rejected', 'cancelled', 'expired'].includes(d.status)
+    ? html`<p class="muted" style="margin-top:0">Coba ERP lengkap ORVA: CRM, penjualan, gudang, pembelian, keuangan, SDM & payroll, proyek, aset, armada dan analitik, dengan data contoh perusahaan.</p>
+      ${d?.status === 'rejected' ? html`<div class="callout amber" style="margin-bottom:12px"><span>Permintaan sebelumnya belum disetujui${d.decision_note ? `: ${d.decision_note}` : '.'}</span></div>` : ''}
+      ${d?.status === 'expired' ? html`<div class="callout" style="margin-bottom:12px"><span>Masa demo Anda sudah berakhir. Anda dapat meminta demo lagi.</span></div>` : ''}
+      <button class="btn primary" data-demo>${icon('send', 'sm')} Minta demo Corporate ERP</button>`
+    : d.status === 'pending'
+      ? html`<div class="callout blue" style="margin:0 0 12px">${icon('clock', 'sm')}<span>Permintaan demo untuk <b>${d.company}</b> dikirim ${fmt.ago(d.created_at)} dan sedang ditinjau. Anda akan mendapat notifikasi setelah disetujui.</span></div><button class="btn ghost sm" data-demo-cancel>Batalkan permintaan</button>`
+      : html`<div class="callout green" style="margin:0 0 12px">${icon('checkCircle', 'sm')}<span>Demo Anda aktif sampai <b>${fmt.date(d.expires_at)}</b>${d.demo_organization ? ` di ${d.demo_organization}` : ''}.</span></div>
+        ${demoOrg ? html`<button class="btn primary" data-open-demo="${demoOrg.id}">${icon('arrow', 'sm')} Buka demo ERP</button>` : ''}`;
+  return html`<div class="card portal-demo"><div class="card-head"><div><h3>Corporate ERP</h3><p>Demo dengan persetujuan tim ORVA</p></div><span class="mod-icon c-blue">${icon('building')}</span></div><div class="card-body">${body}</div></div>`;
+}
+function demoModal(done) {
+  const m = openModal({ title: 'Minta demo Corporate ERP', body: html`<p class="muted" style="margin-top:0">Ceritakan sedikit tentang perusahaan Anda. Tim ORVA akan meninjau dan mengaktifkan demo.</p><div class="form-grid">
+      <div class="field full"><label>Nama perusahaan<span class="req">*</span></label><input class="input" name="company" maxlength="160"></div>
+      <div class="field"><label>Jabatan Anda</label><input class="input" name="job_title" maxlength="120"></div>
+      <div class="field"><label>Jumlah karyawan</label><select class="input" name="company_size"><option value="">—</option>${SIZES.map((x) => html`<option>${x}</option>`)}</select></div>
+      <div class="field full"><label>Nomor WhatsApp</label><input class="input" name="phone" maxlength="40" placeholder="+62…"></div>
+      <div class="field full"><label>Apa yang ingin dicoba?</label><textarea class="input" name="needs" rows="3" maxlength="2000" placeholder="mis. penjualan & stok gudang, payroll"></textarea></div></div>
+      <div class="callout red hidden" data-err style="margin-top:10px"></div>`,
+  footer: html`<button class="btn" data-close>Batal</button><button class="btn primary" data-ok>Kirim permintaan</button>` });
+  const v = (n) => $(`[name=${n}]`, m.el).value;
+  $('[data-ok]', m.el).addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    try { await api('/api/console/demo-request', { method: 'POST', body: { company: v('company'), job_title: v('job_title'), company_size: v('company_size'), phone: v('phone'), needs: v('needs') } }); m.close(); toast('Permintaan demo terkirim'); done(); }
+    catch (err) { const b = $('[data-err]', m.el); b.textContent = err.message; b.classList.remove('hidden'); }
+  }));
+}
+export async function portalHome(el) {
+  const me = state.me;
+  const first = me.user.full_name.split(' ')[0];
+  const welcome = new URLSearchParams(location.search).get('welcome') === '1' || !localStorage.getItem('orva.portal.welcomed');
+  const apps = me.external_apps || [];
+  const tools = me.modules.filter((m) => m.accessible);
+  render(el, html`<div class="page">${pageHeader({ crumbs: [{ label: state.workspace?.name || 'ORVA' }, { label: 'Beranda' }], title: `${greeting()}, ${first}`, description: 'Semua aplikasi dan tools Anda dalam satu akun.' })}
+    ${welcome ? html`<div class="card portal-welcome" style="margin-bottom:16px"><div class="card-body"><div class="row" style="align-items:flex-start;gap:14px"><span class="mod-icon c-blue">${icon('star')}</span>
+      <div class="grow"><h3 style="margin:0 0 4px">Selamat datang di ORVA</h3><p class="muted" style="margin:0">Akun Google Anda sudah terhubung. Dari sini Anda bisa membuka aplikasi seperti Receipt, Lamariva, VoltLab dan Itinerary, memakai tools (QR, PDF, short link, snippet), dan meminta demo ERP untuk perusahaan Anda.</p></div>
+      <button class="btn ghost sm" data-dismiss-welcome aria-label="Tutup">${icon('x', 'sm')}</button></div></div></div>` : ''}
+    <div class="grid g-main"><div class="stack">
+      <div class="card"><div class="card-head"><div><h3>Aplikasi</h3><p>Dibuka di tab baru; masuk dengan akun Google yang sama</p></div></div><div class="card-body">
+        ${apps.length ? html`<div class="app-grid">${apps.map((x) => html`<a class="app-tile" href="${x.url}" target="_blank" rel="noopener"><span class="mod-icon c-teal">${icon(x.icon || 'link')}</span><div><b>${x.name}</b><br><small>${x.description}</small></div></a>`)}</div>` : html`<p class="muted small">Belum ada aplikasi.</p>`}</div></div>
+      <div class="card"><div class="card-head"><div><h3>Tools</h3><p>Bisa dipakai langsung di ORVA</p></div></div><div class="card-body">
+        ${tools.length ? html`<div class="app-grid">${tools.map((m) => html`<a class="app-tile" href="${m.route}">${moduleIcon(m)}<div><b>${m.name}</b><br><small>${m.description}</small></div></a>`)}</div>` : html`<p class="muted small">Belum ada tools untuk akun Anda.</p>`}</div></div>
+    </div><div class="stack">${demoCard(me)}
+      <div class="card"><div class="card-head"><h3>Akun</h3></div><div class="card-body"><dl class="kv"><dt>Nama</dt><dd>${me.user.full_name}</dd><dt>Email</dt><dd>${me.user.email}</dd><dt>Masuk dengan</dt><dd>Google</dd></dl></div></div>
+    </div></div></div>`);
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-dismiss-welcome]')) { localStorage.setItem('orva.portal.welcomed', '1'); e.target.closest('.portal-welcome').remove(); history.replaceState(null, '', '/'); }
+    if (e.target.closest('[data-demo]')) demoModal(async () => { state.me.demo_request = (await api('/api/console/demo-request')).data; portalHome(el); });
+    if (e.target.closest('[data-demo-cancel]')) { try { await api('/api/console/demo-request/cancel', { method: 'POST', body: {} }); state.me.demo_request = (await api('/api/console/demo-request')).data; portalHome(el); } catch (err) { toastError(err); } }
+    const o = e.target.closest('[data-open-demo]');
+    if (o) { try { await api('/api/auth/switch-organization', { method: 'POST', body: { organization_id: o.dataset.openDemo } }); localStorage.setItem('orva.workspace', 'corporate-erp'); location.href = '/'; } catch (err) { toastError(err); } }
+  });
+  if (welcome) localStorage.setItem('orva.portal.welcomed', '1');
+}

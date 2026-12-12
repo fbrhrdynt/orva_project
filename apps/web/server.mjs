@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleIdentityApi } from '../platform/api/identity.mjs';
 import { handleWorkspaceApi } from '../platform/api/workspaces.mjs';
+import { handlePortalApi } from '../platform/api/portal.mjs';
 import { handleConsoleApi } from '../platform/api/console.mjs';
 import { handleCompanyApi } from '../platform/api/company.mjs';
 import { implementedModules, initModules, manifests } from '../platform/modules.mjs';
@@ -75,6 +76,7 @@ async function handleApi(req, res, pathname) {
     for (const [k, v] of Object.entries(PUBLIC_API_HEADERS)) res.setHeader(k, v);
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
   }
+  if (await handlePortalApi(req, res, pathname)) return true;
   if (await handleWorkspaceApi(req, res, pathname)) return true;
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/admin/')) return handleIdentityApi(req, res, pathname);
   if (pathname.startsWith('/api/console/')) return handleConsoleApi(req, res, pathname);
