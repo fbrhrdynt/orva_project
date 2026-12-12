@@ -46,11 +46,11 @@ export async function list(el) {
   $('[data-new]', el)?.addEventListener('click', () => appModal(null, () => list(el)));
   let rows;
   try { rows = (await api('/api/connected/apps')).data; } catch (err) { render($('[data-body]', el), errorState(err.message)); return; }
-  render($('[data-body]', el), rows.length ? html`<div class="grid g-3">${rows.map((a) => html`<a class="card lab-card" href="/connected/${a.id}">
-      <div class="row" style="justify-content:space-between"><b class="lab-title">${a.name}</b>${a.status === 'active' ? badge('Aktif', 'green') : badge('Dijeda', 'amber')}</div>
-      <span class="muted small">${a.url || a.slug}</span>
-      ${a.kind === 'accounts' ? html`<span class="small">${fmt.number(a.signups_week)} daftar · ${fmt.number(a.logins_week)} login (7 hari)</span>` : ''}<div class="grid g-3" style="gap:8px;margin-top:6px"><div><span class="label">Hari ini</span><b style="display:block;font-size:20px">${fmt.number(a.today)}</b></div><div><span class="label">7 hari</span><b style="display:block;font-size:20px">${fmt.number(a.week)}</b></div><div><span class="label">Total</span><b style="display:block;font-size:20px">${fmt.number(a.visitors)}</b></div></div>
-      <span class="muted small" style="margin-top:auto">${a.last_event_at ? `Aktivitas terakhir ${fmt.ago(a.last_event_at)}` : 'Belum ada log'}</span></a>`)}</div>`
+  render($('[data-body]', el), rows.length ? html`<div class="grid g-3">${rows.map((a) => html`<a class="card ca-card" href="/connected/${a.id}">
+      <div class="ca-head"><b>${a.name}</b>${a.status === 'active' ? badge('Aktif', 'green') : badge('Dijeda', 'amber')}</div>
+      <span class="muted small ellipsis">${(a.url || a.slug).replace(/^https?:\/\//, '')}${a.kind === 'accounts' ? ` · ${fmt.number(a.signups_week)} daftar · ${fmt.number(a.logins_week)} login (7 hr)` : ''}</span>
+      <div class="ca-stats"><div><span>Hari ini</span><b>${fmt.number(a.today)}</b></div><div><span>7 hari</span><b>${fmt.number(a.week)}</b></div><div><span>Total</span><b>${fmt.number(a.visitors)}</b></div></div>
+      <span class="muted small">${a.last_event_at ? `Aktivitas terakhir ${fmt.ago(a.last_event_at)}` : 'Belum ada log'}</span></a>`)}</div>`
     : html`<div class="card">${emptyState({ icon: 'link', title: 'Belum ada aplikasi terhubung', text: 'Hubungkan aplikasi web untuk mencatat siapa yang berkunjung.' })}</div>`);
 }
 
@@ -72,7 +72,7 @@ export async function detail(el, id) {
       ${events.map((e) => html`<tr class="clickable" data-v="${e.visitor_id}"><td class="nowrap">${fmt.datetime(e.created_at)}</td><td><b>${e.name || e.email || '(tanpa nama)'}</b>${e.email && e.name ? html`<div class="secondary-text">${e.email}</div>` : ''}</td><td>${badge(...(KIND[e.kind] || [e.kind, '']))}${e.detail ? html`<div class="secondary-text">${e.detail}</div>` : ''}</td><td>${e.path || '—'}</td><td>${e.browser} · ${e.os}</td><td class="small">${e.ip}</td></tr>`)}</tbody></table></div>`
       : html`<p class="muted small" style="padding:14px 18px;margin:0">Belum ada log. Pasang kunci log di server aplikasi.</p>`}</div></div></div>`);
   new DataTable($('[data-table]', el), {
-    searchPlaceholder: 'Cari nama, browser, OS atau IP…', limit: 25,
+    searchPlaceholder: 'Cari nama, email, browser, OS atau IP…', limit: 10,
     filters: [{ key: 'device', label: 'Perangkat', options: ['mobile', 'tablet', 'desktop', 'bot'].map((k) => ({ value: k, label: DEVICE[k] })) }],
     columns: [
       { label: 'Nama', render: (v) => html`<b>${v.name || v.email || '(tanpa nama)'}</b><div class="secondary-text">${v.email || [v.language, v.timezone].filter(Boolean).join(' · ')}</div>` },

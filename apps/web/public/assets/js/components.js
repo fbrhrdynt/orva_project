@@ -405,3 +405,39 @@ if (typeof document !== 'undefined' && !window.__orvaChartTips) {
     tip.classList.remove('hidden');
   });
 }
+
+// ------------------------------------------------------- auto paging
+// Static tables (detail lists, reports) with more than AUTO_PAGE rows get a
+// search box and paging in the browser. Server lists use DataTable instead.
+// Skipped: DataTable bodies, editable rows (inputs), and [data-no-dt] tables.
+const AUTO_PAGE = 15;
+function autoPaint(t) {
+  const st = t._dt; const rows = [...t.tBodies[0].rows].filter((r) => !r.querySelector('td[colspan]'));
+  const big = rows.length > AUTO_PAGE;
+  st.bar.classList.toggle('hidden', !big); st.foot.classList.toggle('hidden', !big);
+  if (!big) { rows.forEach((r) => { r.hidden = false; }); return; }
+  const match = rows.filter((r) => !st.q || r.textContent.toLowerCase().includes(st.q));
+  const pages = Math.max(1, Math.ceil(match.length / AUTO_PAGE)); st.page = Math.min(st.page, pages);
+  rows.forEach((r) => { r.hidden = true; });
+  match.slice((st.page - 1) * AUTO_PAGE, st.page * AUTO_PAGE).forEach((r) => { r.hidden = false; });
+  render(st.foot, html`<span>${match.length ? `${(st.page - 1) * AUTO_PAGE + 1}–${Math.min(st.page * AUTO_PAGE, match.length)} dari ${fmt.number(match.length)}` : 'Tidak ada yang cocok'}</span>
+    <div class="row"><button class="btn sm" data-auto-pg="${st.page - 1}" ${st.page <= 1 ? raw('disabled') : ''}>${icon('chevron', 'sm')} Sebelumnya</button><span class="muted small">Hal. ${st.page} / ${pages}</span><button class="btn sm" data-auto-pg="${st.page + 1}" ${st.page >= pages ? raw('disabled') : ''}>Berikutnya</button></div>`);
+}
+export function autoTables(root) {
+  for (const t of root.querySelectorAll('table.data')) {
+    const body = t.tBodies[0];
+    if (!body || body.hasAttribute('data-body') || t.closest('[data-no-dt]') || body.querySelector('input, select, textarea')) continue;
+    if (!t._dt) {
+      const wrap = t.closest('.table-wrap') || t;
+      const bar = document.createElement('div'); bar.className = 'auto-dt-bar hidden';
+      render(bar, html`<div class="search-input">${icon('search', 'sm')}<input class="input sm" type="search" placeholder="Cari di tabel…" aria-label="Cari di tabel"></div>`);
+      const foot = document.createElement('div'); foot.className = 'pager auto-dt-pager hidden';
+      wrap.before(bar); wrap.after(foot);
+      t._dt = { page: 1, q: '', bar, foot };
+      bar.querySelector('input').addEventListener('input', (e) => { t._dt.q = e.target.value.toLowerCase(); t._dt.page = 1; autoPaint(t); });
+      foot.addEventListener('click', (e) => { const b = e.target.closest('[data-auto-pg]'); if (b && !b.disabled) { t._dt.page = Number(b.dataset.autoPg); autoPaint(t); } });
+      new MutationObserver(() => autoPaint(t)).observe(body, { childList: true });
+    }
+    autoPaint(t);
+  }
+}

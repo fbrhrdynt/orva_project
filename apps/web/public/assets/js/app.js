@@ -1,7 +1,7 @@
 // ORVA Console entry point.
 import { html, render, icon, route, matchRoute, setNavigateHandler, navigate, closeMenus, $ } from './core.js';
 import { loadMe, mountFrame, setModule, highlightNav, closeLauncher, state, moduleMeta } from './shell.js';
-import { errorState } from './components.js';
+import { errorState, autoTables } from './components.js';
 import * as home from './views/home.js';
 import * as crm from './views/crm.js';
 import * as sales from './views/sales.js';
@@ -94,6 +94,15 @@ migration.routes(route, guard);
 connected.routes(route, guard);
 // @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
+// Long static tables get search + paging (see autoTables); watch the main area for new ones.
+let autoTimer = null;
+const watchTables = () => {
+  const main = document.getElementById('main');
+  if (!main || main._autoWatch) return;
+  main._autoWatch = true;
+  new MutationObserver(() => { clearTimeout(autoTimer); autoTimer = setTimeout(() => autoTables(main), 120); }).observe(main, { childList: true, subtree: true });
+};
+
 let renderSeq = 0;
 async function renderRoute() {
   const seq = ++renderSeq;
@@ -149,6 +158,7 @@ setNavigateHandler(renderRoute);
     return;
   }
   mountFrame(root);
+  watchTables();
   await renderRoute();
   void state;
 })();

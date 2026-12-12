@@ -104,3 +104,14 @@ test('company pages are public', async () => {
     assert.equal(r.status, 200, p); assert.match(await r.text(), new RegExp(txt));
   }
 });
+
+test('audit trail: server-side paging, search and filters', async () => {
+  for (let i = 0; i < 30; i++) await pool.query(`INSERT INTO core.admin_audit_events(organization_id, actor_id, action, resource_type, summary) VALUES ($1,$2,$3,'test.thing',$4)`, [fx.orgs.B, ownerId, i % 3 ? 'UPDATE' : 'DELETE', `Auditrow${fx.tag} ${i}`]);
+  const r = (await owner.get(`/api/admin/audit?organization_id=${fx.orgs.B}&limit=10&page=2&q=Auditrow${fx.tag}`)).data;
+  assert.equal(r.data.length, 10); assert.equal(r.pagination.total, 30); assert.equal(r.pagination.total_pages, 3);
+  assert.ok(r.facets.actions.includes('DELETE'));
+  const del = (await owner.get(`/api/admin/audit?organization_id=${fx.orgs.B}&action=DELETE&q=Auditrow${fx.tag}`)).data;
+  assert.equal(del.pagination.total, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  assert.equal((await owner.get(`/api/admin/audit?organization_id=${fx.orgs.B}&q=Auditrow${fx.tag}&from=${today}&to=${today}`)).data.pagination.total, 30);
+});

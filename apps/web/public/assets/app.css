@@ -434,6 +434,19 @@ a[aria-disabled] { pointer-events: none; opacity: .5; }
 .lab-body { line-height: 1.7; } .lab-body h3 { margin: 18px 0 6px; font-size: 15px; } .lab-body ul { padding-left: 20px; }
 @media (max-width: 960px) { .tool-layout { grid-template-columns: 1fr; } .tool-nav { position: static; flex-direction: row; overflow-x: auto; } .tool-link small { display: none; } .tool-link { flex: none; } }
 
+/* Auto paging for long static tables */
+.auto-dt-bar { padding: 10px 14px 0; }
+.auto-dt-bar .search-input { max-width: 320px; }
+.auto-dt-pager .btn[disabled] { opacity: .45; }
+/* Connected Apps cards */
+.ca-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.ca-card:hover { border-color: var(--blue); }
+.ca-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ca-head b { font-size: 15px; }
+.ca-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 10px; }
+.ca-stats > div { padding: 8px 10px; } .ca-stats > div + div { border-left: 1px solid var(--border); }
+.ca-stats span { display: block; font-size: 11.5px; color: var(--muted); } .ca-stats b { font-size: 18px; }
+
 /* ---------------------------------------------------------------- print */
 .print-doc { background: #fff; max-width: 860px; margin: 0 auto; padding: 40px 44px; color: #111; }
 .print-doc h1 { font-size: 26px; font-weight: 800; }
