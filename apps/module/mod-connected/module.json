@@ -1,0 +1,25 @@
+{
+  "key": "connected",
+  "name": "Connected Apps",
+  "description": "Aplikasi web yang terhubung ke ORVA dan log pengunjungnya",
+  "route": "/connected",
+  "category": "platform",
+  "icon": "link",
+  "color": "teal",
+  "order": 400,
+  "workspace": "logisource",
+  "requires": [],
+  "entry": "api/module.mjs",
+  "version": "0.1.0.0",
+  "changelog": [
+    {
+      "version": "0.1.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Daftar aplikasi web yang terhubung (mis. receipt.febro.id) dengan kunci pengiriman log per aplikasi.",
+        "Log pengunjung: nama yang diisi pengunjung, perangkat (browser, sistem operasi, jenis perangkat, layar), IP, kunjungan pertama dan terakhir, jumlah kunjungan dan riwayat per pengunjung.",
+        "Ringkasan pengunjung hari ini, 7 dan 30 hari dengan grafik harian."
+      ]
+    }
+  ]
+}

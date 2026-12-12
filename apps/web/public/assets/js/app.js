@@ -28,6 +28,7 @@ import * as verification from './views/verification.js';
 import * as developer from './views/developer.js';
 import * as lab from './views/lab.js';
 import * as migration from './views/migration.js';
+import * as connected from './views/connected.js';
 // @modules:imports (scripts/new-module.mjs adds module views above this line)
 
 /** Wrap a module route: checks entitlement and permission before rendering (the API enforces it too). */
@@ -90,6 +91,7 @@ verification.routes(route, guard);
 developer.routes(route, guard);
 lab.routes(route, guard);
 migration.routes(route, guard);
+connected.routes(route, guard);
 // @modules:routes (scripts/new-module.mjs adds module routes above this line)
 
 let renderSeq = 0;
