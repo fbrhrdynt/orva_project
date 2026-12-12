@@ -20,7 +20,7 @@ export async function dashboard(el) {
     crumbs: [{ label: ws ? ws.name : 'Console' }, { label: 'Dashboard' }],
     title: `${greeting()}, ${first}`,
     description: ws ? `${ws.name} · ${me.organization.name}${ws.description ? ` — ${ws.description}` : ''}` : `Ringkasan ${me.organization.name} dari modul yang dapat Anda akses.`,
-    actions: html`<a class="btn" href="${USER_GUIDE.url}" download="${USER_GUIDE.file}" title="Unduh panduan pengguna (PDF)">${icon('download', 'sm')} Panduan pengguna</a>${workspaceModules().find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
+    actions: html`${!ws || ws.key === 'corporate-erp' ? html`<a class="btn" href="${USER_GUIDE.url}" download="${USER_GUIDE.file}" title="Unduh panduan pengguna Corporate ERP (PDF)">${icon('download', 'sm')} Panduan pengguna</a>` : ''}${workspaceModules().find((m) => m.module_key === 'crm')?.permissions.includes('create') ? html`<a class="btn" href="/crm/leads?new=1">${icon('plus', 'sm')} Lead baru</a>` : ''}
       ${workspaceModules().find((m) => m.module_key === 'sales')?.permissions.includes('create') ? html`<a class="btn primary" href="/sales/quotations/new">${icon('plus', 'sm')} Quotation baru</a>` : ''}`,
   })}<div data-dash>${loadingBlock()}</div></div>`);
   const box = $('[data-dash]', el);

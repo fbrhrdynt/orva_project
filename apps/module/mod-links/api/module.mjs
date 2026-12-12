@@ -12,7 +12,7 @@ import { pool, tx } from '../../../platform/lib/db.mjs';
 import { createRouter, dispatch, fail, readJson, requireUuid, text, oneOf, pageParams, pagination } from '../../../platform/lib/http.mjs';
 import { requirePermission, recordScope } from '../../../platform/lib/session.mjs';
 import { audit } from '../../../platform/lib/audit.mjs';
-import { messagePage, publicBaseUrl } from '../../../platform/lib/public-page.mjs';
+import { messagePage, linkBaseUrl } from '../../../platform/lib/public-page.mjs';
 import { renderQr, sendBinary } from '../../../platform/lib/qr.mjs';
 
 export const key = 'links';
@@ -28,11 +28,11 @@ export function normalizeTarget(value) {
   if (!['http:', 'https:'].includes(u.protocol)) fail(422, 'URL tujuan harus http:// atau https://');
   if (u.username || u.password) fail(422, 'URL tujuan tidak boleh berisi username/password.');
   if (u.href.length > 2048) fail(422, 'URL tujuan maksimal 2.048 karakter.');
-  if (/^\/s\//.test(u.pathname) && /(^|\.)orva\.febro\.id$/i.test(u.hostname)) fail(422, 'URL tujuan tidak boleh short link ORVA lain.');
+  if (/^\/s\//.test(u.pathname) && /(^|\.)febro\.id$/i.test(u.hostname)) fail(422, 'URL tujuan tidak boleh short link lain.');
   return u.href;
 }
 const newCode = () => Array.from({ length: 7 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
-const shortUrl = (req, code) => `${publicBaseUrl(req)}/s/${code}`;
+const shortUrl = (req, code) => `${linkBaseUrl(req)}/s/${code}`;
 const scopeSql = (s, values) => {
   if (recordScope(s, 'links.links') !== 'own') return '';
   values.push(s.user.id); return ` AND l.created_by = $${values.length}`;
@@ -81,7 +81,7 @@ async function listLinks(req, url) {
     pool.query(`SELECT l.*, u.full_name AS created_by_name, CASE WHEN l.status = 'disabled' THEN 'disabled' WHEN l.expires_at <= now() THEN 'expired' ELSE 'active' END AS state
                   FROM links.links l LEFT JOIN core.users u ON u.id = l.created_by WHERE ${cond} ORDER BY l.created_at DESC LIMIT ${limit} OFFSET ${offset}`, values),
   ]);
-  const base = publicBaseUrl(req);
+  const base = linkBaseUrl(req);
   return { data: rows.rows.map((r) => ({ ...r, short_url: `${base}/s/${r.code}` })), pagination: pagination(page, limit, Number(count.rows[0].n)) };
 }
 async function loadLink(s, id, db = pool) {

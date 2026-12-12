@@ -17,14 +17,14 @@ import { createRouter, dispatch, fail, readJson, requireUuid, isUuid, text, date
 import { requirePermission } from '../../../platform/lib/session.mjs';
 import { audit, nextNumber } from '../../../platform/lib/audit.mjs';
 import { renderQr, sendBinary } from '../../../platform/lib/qr.mjs';
-import { sendPublic, messagePage, esc, publicBaseUrl } from '../../../platform/lib/public-page.mjs';
+import { sendPublic, messagePage, esc, linkBaseUrl } from '../../../platform/lib/public-page.mjs';
 import { todayIso } from '../../../platform/lib/dates.mjs';
 
 export const key = 'verification';
 const M = key;
 const MAX_FILE = 15 * 1024 * 1024;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
-const verifyUrl = (req, id) => `${publicBaseUrl(req)}/v/${id}`;
+const verifyUrl = (req, id) => `${linkBaseUrl(req)}/v/${id}`;
 const LIST_COLS = `d.id, d.number, d.title, d.notes, d.original_name, d.page_count, d.page_sizes, d.source_sha256, d.output_sha256, d.status, d.stamp, to_char(d.valid_until, 'YYYY-MM-DD') AS valid_until,
   d.issuer_name, d.issuer_email, d.issued_at, d.revoked_at, d.revoke_reason, d.views, d.last_viewed_at, d.source_system, d.created_at, d.updated_at`;
 const stateOf = (d) => (d.status === 'valid' && d.valid_until && d.valid_until < todayIso() ? 'expired' : d.status);

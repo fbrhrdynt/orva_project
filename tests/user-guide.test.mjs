@@ -1,5 +1,5 @@
 // User guide: the PDF built from docs/user-guide is served as a download,
-// without login, and is linked from the login page.
+// without login (the Console links it in the Corporate ERP workspace; not on the login page).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
@@ -20,5 +20,5 @@ test('user guide: PDF served and linked', async () => {
   assert.equal(body.subarray(0, 5).toString(), '%PDF-');
   assert.ok(body.length > 50000);
   const login = await (await fetch(`${server.base}/login`)).text();
-  assert.match(login, /href="\/assets\/docs\/panduan-pengguna-orva\.pdf" download/);
+  assert.doesNotMatch(login, /panduan-pengguna-orva\.pdf/);
 });

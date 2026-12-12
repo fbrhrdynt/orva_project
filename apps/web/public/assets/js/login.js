@@ -60,32 +60,3 @@ fetch('/api/auth/google/status', { cache: 'no-store' }).then((r) => r.json()).th
   g.href = `/api/auth/google/start?next=${encodeURIComponent(nextUrl())}`;
   g.classList.remove('hidden'); document.getElementById('google-sep').classList.remove('hidden');
 }).catch(() => {});
-
-// Owner activation (email recorded with scripts/owner-invite.mjs + activation code).
-const ownerForm = document.getElementById('owner-form');
-const ownerError = document.getElementById('owner-error');
-function showOwner(on) {
-  form.classList.toggle('hidden', on);
-  ownerForm.classList.toggle('hidden', !on);
-  (on ? ownerForm.email : form.email).focus();
-}
-document.getElementById('show-owner').addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', '#owner'); showOwner(true); });
-document.getElementById('show-login').addEventListener('click', (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname + location.search); showOwner(false); });
-if (location.hash === '#owner') showOwner(true);
-ownerForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  ownerError.classList.add('hidden');
-  const body = Object.fromEntries(['email', 'full_name', 'password', 'code'].map((k) => [k, ownerForm[k].value.trim()]));
-  body.password = ownerForm.password.value;
-  const fail = (msg) => { ownerError.textContent = msg; ownerError.classList.remove('hidden'); };
-  if (Object.values(body).some((v) => !v)) return fail('Semua kolom wajib diisi.');
-  if (body.password.length < 14) return fail('Password minimal 14 karakter.');
-  const btn = document.getElementById('owner-submit');
-  btn.disabled = true; btn.textContent = 'Memproses…';
-  try {
-    const res = await fetch('/api/auth/owner-signup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Aktivasi gagal.');
-    location.replace('/');
-  } catch (err) { fail(err.message); } finally { btn.disabled = false; btn.textContent = 'Aktifkan & masuk'; }
-});

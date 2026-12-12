@@ -37,20 +37,7 @@
       <div class="callout red hidden" id="error" role="alert"></div>
       <button class="btn primary auth-submit" id="submit" type="submit">Masuk</button>
       <p class="subtle small auth-note">Lupa password atau belum punya akun? Hubungi administrator organisasi Anda.</p>
-      <p class="subtle small auth-note"><a href="/assets/docs/panduan-pengguna-orva.pdf" download="Panduan-Pengguna-ORVA.pdf">Unduh panduan pengguna (PDF)</a> · <a href="#owner" id="show-owner">Aktivasi akun owner</a></p>
       <p class="subtle small auth-note"><a href="/about">Tentang</a> · <a href="/privacy">Privasi</a> · <a href="/terms">Syarat</a></p>
-    </form>
-    <form class="auth-card hidden" id="owner-form" novalidate>
-      <div class="auth-brand mobile">orva<b>.</b></div>
-      <h1>Aktivasi akun owner</h1>
-      <p class="muted">Untuk email yang sudah didaftarkan sebagai ORVA Owner. Kode aktivasi diberikan oleh pengelola server.</p>
-      <div class="field"><label for="o-email">Email</label><input class="input" id="o-email" name="email" type="email" autocomplete="username" required maxlength="254"></div>
-      <div class="field"><label for="o-name">Nama lengkap</label><input class="input" id="o-name" name="full_name" autocomplete="name" required maxlength="160"></div>
-      <div class="field"><label for="o-password">Password baru (minimal 14 karakter)</label><input class="input" id="o-password" name="password" type="password" autocomplete="new-password" required minlength="14" maxlength="1024"></div>
-      <div class="field"><label for="o-code">Kode aktivasi</label><input class="input" id="o-code" name="code" autocomplete="one-time-code" required maxlength="100"></div>
-      <div class="callout red hidden" id="owner-error" role="alert"></div>
-      <button class="btn primary auth-submit" id="owner-submit" type="submit">Aktifkan &amp; masuk</button>
-      <p class="subtle small auth-note"><a href="#" id="show-login">Kembali ke halaman masuk</a></p>
     </form>
   </main>
 </body>

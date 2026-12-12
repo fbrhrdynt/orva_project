@@ -179,6 +179,8 @@ export function launcherContent({ inline = false } = {}) {
   const favs = me.favorites.map((k) => moduleMeta(k)).filter((m) => m && m.accessible && mods.includes(m));
   const cats = [];
   for (const m of mods) {
+    // Only the ORVA Owner sees modules that are planned or not active for the account (to turn them on).
+    if (!m.accessible && !me.can_manage_settings) continue;
     let c = cats.find((x) => x.key === m.category);
     if (!c) { c = { key: m.category, label: m.category_label, color: m.color, items: [] }; cats.push(c); }
     c.items.push(m);
@@ -207,7 +209,7 @@ export function launcherContent({ inline = false } = {}) {
     ${cats.map((c) => html`<div data-section><h3 class="cat-title"><i class="c-${c.color}"></i>${c.label}</h3><div class="app-grid">${c.items.map(tile)}</div></div>`)}
     ${externalApps().length ? html`<div data-section><h3 class="cat-title"><i class="c-teal"></i>Aplikasi eksternal</h3><div class="app-grid">${externalApps().map((x) => html`<a class="app-tile" href="${x.url}" target="_blank" rel="noopener" data-external data-name="${(x.name + ' ' + x.description).toLowerCase()}"><span class="mod-icon c-teal">${icon(x.icon || 'link')}</span><div><b>${x.name}</b> ${badge('Eksternal')}<br><small>${x.description}</small></div></a>`)}</div></div>` : ''}
     ${!mods.length && !externalApps().length ? html`<div class="card ws-empty"><span class="mod-icon c-${state.workspace?.color || 'slate'}">${icon(state.workspace?.icon || 'layers')}</span><div><b>Belum ada project di workspace ini</b><p class="muted small">${me.can_manage_settings ? 'Tambahkan project ke workspace ini lewat Settings Center → Workspaces.' : 'Hubungi ORVA Owner untuk menambahkan project.'}</p></div></div>` : ''}
-    <p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan. Akses modul aktif diatur per organisasi dan per user di Settings Center.</p>`;
+    ${me.can_manage_settings ? html`<p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan; <b>Tidak aktif</b> berarti belum diaktifkan untuk organisasi atau akun ini. Hanya ORVA Owner yang melihat keduanya.</p>` : ''}`;
 }
 
 export function bindLauncher(root, onChange) {
@@ -341,7 +343,7 @@ function openUserMenu(anchor) {
     { heading: 'Organisasi' }, ...orgItems,
     { sep: true },
     ...(me.portal ? [] : [{ label: 'Profil Perusahaan', icon: 'building', action: () => go('/settings/company') }]),
-    { label: 'Panduan Pengguna (PDF)', icon: 'download', action: downloadUserGuide },
+    ...(!me.portal && (!state.workspace || state.workspace.key === 'corporate-erp') ? [{ label: 'Panduan Pengguna ERP (PDF)', icon: 'download', action: downloadUserGuide }] : []),
     ...(me.can_manage_settings ? [{ label: 'Settings Center', icon: 'settings', action: () => { location.href = '/admin'; } }] : []),
     { label: 'Keluar', icon: 'logout', action: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {}); location.href = '/login'; } },
   ]);

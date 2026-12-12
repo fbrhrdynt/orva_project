@@ -16,7 +16,7 @@ import { createRouter, dispatch, fail, readJson, requireUuid, text, HttpError, s
 import { requirePermission, requireSession, sessionFor, hasModule, can } from '../../../platform/lib/session.mjs';
 import { audit } from '../../../platform/lib/audit.mjs';
 import { qrOptions, renderQr, sendBinary } from '../../../platform/lib/qr.mjs';
-import { publicBaseUrl } from '../../../platform/lib/public-page.mjs';
+import { publicBaseUrl, linkBaseUrl } from '../../../platform/lib/public-page.mjs';
 import { createShortLink } from '../../mod-links/api/module.mjs';
 import { publicStatus } from '../../mod-verification/api/module.mjs';
 
@@ -135,12 +135,12 @@ async function publicApi(req, res, pathname, url) {
     const { session } = await keyAuth(req, 'links', 'links');
     if (!can(session, 'links', 'create')) fail(403, 'Pemilik API key tidak boleh membuat short link.');
     const l = await createShortLink(session, await readJson(req, 8000));
-    return sendJson(res, 201, { data: { code: l.code, short_url: `${publicBaseUrl(req)}/s/${l.code}`, target_url: l.target_url, title: l.title, expires_at: l.expires_at } });
+    return sendJson(res, 201, { data: { code: l.code, short_url: `${linkBaseUrl(req)}/s/${l.code}`, target_url: l.target_url, title: l.title, expires_at: l.expires_at } });
   }
   if (p === '/links' && req.method === 'GET') {
     const { session } = await keyAuth(req, 'links', 'links');
     const { rows } = await pool.query(`SELECT code, target_url, title, status, expires_at, clicks, created_at FROM links.links WHERE organization_id = $1 AND created_by = $2 ORDER BY created_at DESC LIMIT 200`, [session.organization.id, session.user.id]);
-    const base = publicBaseUrl(req);
+    const base = linkBaseUrl(req);
     return sendJson(res, 200, { data: rows.map((r) => ({ ...r, short_url: `${base}/s/${r.code}` })) });
   }
   const v = p.match(/^\/verification\/([^/]+)$/);

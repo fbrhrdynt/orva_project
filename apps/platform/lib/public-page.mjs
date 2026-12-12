@@ -31,6 +31,11 @@ export function messagePage(res, status, { title, message, tone = '' }) {
   sendPublic(res, status, { title, body: `<div class="card pub-card"><div class="pub-icon ${tone}"></div><h1>${esc(title)}</h1><p class="muted">${esc(message)}</p></div>` });
 }
 
+/** Base URL for links people share or print (short links, verification QR): ORVA_LINK_BASE_URL (e.g. https://febro.id), else this ORVA. */
+export function linkBaseUrl(req) {
+  return (process.env.ORVA_LINK_BASE_URL || '').replace(/\/$/, '') || publicBaseUrl(req);
+}
+
 /** Absolute base URL of this ORVA (ORVA_PUBLIC_URL, else the request host), for links in emails and QR codes. */
 export function publicBaseUrl(req) {
   if (process.env.ORVA_PUBLIC_URL) return process.env.ORVA_PUBLIC_URL.replace(/\/$/, '');
