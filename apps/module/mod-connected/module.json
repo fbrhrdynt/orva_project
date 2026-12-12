@@ -10,8 +10,15 @@
   "workspace": "logisource",
   "requires": [],
   "entry": "api/module.mjs",
-  "version": "0.1.0.0",
+  "version": "0.2.0.0",
   "changelog": [
+    {
+      "version": "0.2.0.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Aplikasi dengan akun: daftar, login, login gagal, logout dan aktivitas per pengguna; aplikasi tampil di launcher workspace."
+      ]
+    },
     {
       "version": "0.1.0.0",
       "date": "2026-12-12",

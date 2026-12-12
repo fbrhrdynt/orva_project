@@ -16,6 +16,8 @@ export async function loadMe() {
 
 // ---------------------------------------------------------- workspaces
 /** Modules of the current workspace (all modules when the user has no workspace). */
+/** External apps (Connected Apps) of the current workspace. */
+export const externalApps = () => (state.me.external_apps || []).filter((x) => !state.workspace || x.workspace_key === state.workspace.key);
 export const workspaceModules = () => state.workspace ? state.me.modules.filter((m) => m.workspace_key === state.workspace.key) : state.me.modules;
 /** Switch the current workspace; repaints the shell and, unless told otherwise, opens its dashboard. */
 export function setWorkspace(key, { open = true } = {}) {
@@ -69,6 +71,7 @@ const CONSOLE_NAV = () => [
     { label: 'Notifikasi', href: '/notifications', icon: 'bell', match: /^\/notifications/ },
   ] },
   { label: state.workspace ? state.workspace.name : 'Modul aktif', items: workspaceModules().filter((m) => m.accessible).map((m) => ({ label: m.name, href: m.route, icon: m.icon })) },
+  ...(externalApps().length ? [{ label: 'Aplikasi eksternal', items: externalApps().map((x) => ({ label: x.name, href: x.url, icon: x.icon, external: true })) }] : []),
   { label: 'Pengaturan', items: [
     { label: 'Profil Perusahaan', href: '/settings/company', icon: 'building', match: /^\/settings\/company/ },
     ...(state.me.membership.is_admin ? [{ label: 'Log Email', href: '/settings/email', icon: 'mail', match: /^\/settings\/email/ }] : []),
@@ -153,7 +156,7 @@ export function setModule(moduleKey) {
       : html`<div class="sb-head">${state.me.organization.logo_url ? html`<span class="company-logo"><img src="${state.me.organization.logo_url}" alt=""></span>` : html`<span class="mod-icon c-blue">${icon('building')}</span>`}<div><b>${state.me.organization.name}</b><small>${state.workspace ? state.workspace.name : 'ORVA'}</small></div></div>`}
     ${meta ? html`<div class="sb-group"><a class="sb-link" href="/" data-match="^/$">${icon('home')}<span>Main Dashboard</span></a></div>` : ''}
     ${nav.filter((g) => !g.when || g.when()).map((g) => html`<div class="sb-group">${g.label ? html`<div class="sb-label">${g.label}</div>` : ''}
-      ${g.items.filter((it) => !it.when || it.when()).map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
+      ${g.items.filter((it) => !it.when || it.when()).map((it) => html`<a class="sb-link" href="${it.href}" ${it.external ? raw('data-external') : ''} ${/^https?:/.test(it.href) ? raw('target="_blank" rel="noopener"') : ''} data-match="${it.match ? it.match.source : ''}">${icon(it.icon || 'file')}<span>${it.label}</span>${it.count ? html`<span class="count">${it.count}</span>` : ''}</a>`)}</div>`)}`);
   highlightNav();
 }
 
@@ -202,7 +205,8 @@ export function launcherContent({ inline = false } = {}) {
     </div></div>
     ${favs.length ? html`<div data-section><h3 class="cat-title">${icon('star', 'sm')} Favorit</h3><div class="app-grid">${favs.map(tile)}</div></div>` : ''}
     ${cats.map((c) => html`<div data-section><h3 class="cat-title"><i class="c-${c.color}"></i>${c.label}</h3><div class="app-grid">${c.items.map(tile)}</div></div>`)}
-    ${!mods.length ? html`<div class="card ws-empty"><span class="mod-icon c-${state.workspace?.color || 'slate'}">${icon(state.workspace?.icon || 'layers')}</span><div><b>Belum ada project di workspace ini</b><p class="muted small">${me.can_manage_settings ? 'Tambahkan project ke workspace ini lewat Settings Center → Workspaces.' : 'Hubungi ORVA Owner untuk menambahkan project.'}</p></div></div>` : ''}
+    ${externalApps().length ? html`<div data-section><h3 class="cat-title"><i class="c-teal"></i>Aplikasi eksternal</h3><div class="app-grid">${externalApps().map((x) => html`<a class="app-tile" href="${x.url}" target="_blank" rel="noopener" data-external data-name="${(x.name + ' ' + x.description).toLowerCase()}"><span class="mod-icon c-teal">${icon(x.icon || 'link')}</span><div><b>${x.name}</b> ${badge('Eksternal')}<br><small>${x.description}</small></div></a>`)}</div></div>` : ''}
+    ${!mods.length && !externalApps().length ? html`<div class="card ws-empty"><span class="mod-icon c-${state.workspace?.color || 'slate'}">${icon(state.workspace?.icon || 'layers')}</span><div><b>Belum ada project di workspace ini</b><p class="muted small">${me.can_manage_settings ? 'Tambahkan project ke workspace ini lewat Settings Center → Workspaces.' : 'Hubungi ORVA Owner untuk menambahkan project.'}</p></div></div>` : ''}
     <p class="muted small">Modul bertanda <b>Planned</b> ada di roadmap ORVA dan belum dapat digunakan. Akses modul aktif diatur per organisasi dan per user di Settings Center.</p>`;
 }
 

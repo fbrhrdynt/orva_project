@@ -49,6 +49,7 @@
     "module/mod-developer/migrations/100_developer_foundation.sql",
     "module/mod-lab/migrations/100_lab_foundation.sql",
     "module/mod-migration/migrations/100_migration_foundation.sql",
-    "module/mod-connected/migrations/100_connected_foundation.sql"
+    "module/mod-connected/migrations/100_connected_foundation.sql",
+    "module/mod-connected/migrations/101_connected_accounts.sql"
   ]
 }

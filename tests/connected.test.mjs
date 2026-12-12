@@ -46,3 +46,22 @@ test('connected: register, visits, rename and access', async () => {
   assert.equal((await send(r.data.data.key, { visitor_uid: 'abcdefgh12', kind: 'visit' })).status, 202);
   assert.equal((await admin.get(`/api/connected/apps/${id}/visitors`)).data.data[0].visits, 2);
 });
+
+test('connected: account apps track sign-up, login and failures', async () => {
+  const c = await admin.post('/api/connected/apps', { name: 'Lamariva', slug: 'lamariva', url: 'https://cv.febro.id', kind: 'accounts', icon: 'file' });
+  const { id, key } = c.data.data;
+  const ref = '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8';
+  assert.equal((await send(key, { kind: 'signup', account_ref: ref, visitor_uid: ref, email: 'Rina@Example.com', name: 'Rina', method: 'google', user_agent: IPHONE, ip: '203.0.113.1' })).status, 201);
+  await send(key, { kind: 'login', visitor_uid: ref, account_ref: ref, email: 'rina@example.com', name: 'Rina', method: 'google', user_agent: IPHONE, ip: '203.0.113.2' });
+  await send(key, { kind: 'login', visitor_uid: ref, method: 'email', ip: '203.0.113.3' });
+  await send(key, { kind: 'logout', visitor_uid: ref });
+  assert.equal((await send(key, { kind: 'login_failed', email: 'ghost@example.com', ip: '198.51.100.1', detail: 'wrong password' })).status, 201);
+  const rows = (await admin.get(`/api/connected/apps/${id}/visitors?q=example.com`)).data.data;
+  const rina = rows.find((r) => r.email === 'rina@example.com');
+  assert.equal(rina.logins, 2); assert.equal(rina.login_method, 'email'); assert.equal(rina.name, 'Rina'); assert.equal(rina.account_ref, ref);
+  assert.ok(rows.some((r) => r.email === 'ghost@example.com' && r.logins === 0));
+  const list = (await admin.get('/api/connected/apps')).data.data.find((a) => a.id === id);
+  assert.equal(list.signups_week, 1); assert.equal(list.logins_week, 2); assert.equal(list.kind, 'accounts');
+  const me = (await admin.get('/api/console/me')).data;
+  assert.ok(me.external_apps.some((x) => x.url === 'https://cv.febro.id' && x.workspace_key === 'logisource'));
+});
