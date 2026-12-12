@@ -18,3 +18,16 @@ body.pub { min-height: 100vh; display: flex; flex-direction: column; background:
 .pub-result { margin-top: 12px; font-weight: 700; }
 .pub-code { text-align: left; margin: 0; padding: 16px 18px; background: #0f1522; color: #e6ebf5; border-radius: 0 0 var(--radius) var(--radius); overflow: auto; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 2; max-height: 70vh; }
 @media (max-width: 560px) { .pub-kv { grid-template-columns: 1fr; gap: 2px; } .pub-kv dd { margin-bottom: 8px; } }
+
+/* Company pages (/about, /privacy, /terms) */
+.legal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 16px; font-weight: 650; font-size: 14px; }
+.legal-nav a[aria-current] { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.legal-nav .btn { margin-left: auto; }
+.legal { line-height: 1.7; }
+.legal .card-body { padding: 28px 32px; }
+.legal h1 { font-size: 26px; margin: 0 0 8px; }
+.legal h2 { font-size: 17px; margin: 24px 0 6px; }
+.legal .lead { font-size: 16px; color: var(--text-2); }
+.legal-kicker { margin: 0 0 4px; color: var(--blue); font-weight: 700; font-size: 13px; letter-spacing: .3px; }
+.legal ul { padding-left: 20px; } .legal li { margin: 6px 0; }
+@media (max-width: 560px) { .legal .card-body { padding: 20px 18px; } }

@@ -23,7 +23,7 @@ const moduleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 export const VERSION_RE = /^0\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 export const KEY_RE = /^[a-z][a-z0-9_]{1,30}$/;
 // Paths the web server already uses; module routes may not take them.
-export const RESERVED_ROUTES = ['/', '/api', '/assets', '/admin', '/login', '/apps', '/notifications', '/settings', '/fonts', '/healthz', '/app', '/workspace', '/s', '/v', '/share'];
+export const RESERVED_ROUTES = ['/', '/api', '/assets', '/admin', '/login', '/apps', '/notifications', '/settings', '/fonts', '/healthz', '/app', '/workspace', '/s', '/v', '/share', '/about', '/privacy', '/terms'];
 export const STATUSES = ['available', 'beta', 'maintenance', 'disabled', 'coming_soon'];
 
 /** Compare 0.x.x.x versions: negative if a < b, 0 if equal, positive if a > b. */

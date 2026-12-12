@@ -97,3 +97,10 @@ test('demo: request, approve, use, end', async () => {
   assert.equal(back.organizationId, fx.orgs.B);
   assert.equal((await asUser(back).get('/api/console/me')).data.demo_request.status, 'expired');
 });
+
+test('company pages are public', async () => {
+  for (const [p, txt] of [['/about', 'LogiSource Digital'], ['/privacy', 'Kebijakan Privasi'], ['/terms', 'Syarat Penggunaan']]) {
+    const r = await fetch(server.base + p);
+    assert.equal(r.status, 200, p); assert.match(await r.text(), new RegExp(txt));
+  }
+});

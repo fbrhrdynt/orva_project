@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { handleIdentityApi } from '../platform/api/identity.mjs';
 import { handleWorkspaceApi } from '../platform/api/workspaces.mjs';
 import { handlePortalApi } from '../platform/api/portal.mjs';
+import { handleLegalPage } from '../platform/api/legal.mjs';
 import { handleConsoleApi } from '../platform/api/console.mjs';
 import { handleCompanyApi } from '../platform/api/company.mjs';
 import { implementedModules, initModules, manifests } from '../platform/modules.mjs';
@@ -127,6 +128,9 @@ const server = http.createServer(async (req, res) => {
       if (!(await getSession(req))) return redirect(res, '/login?next=' + encodeURIComponent(pathname + url.search));
       return sendFile(req, res, path.join(publicDir, 'app.html'), { csp: true });
     }
+
+    // Company pages (/about, /privacy, /terms) for the Google consent screen and the login page.
+    if (handleLegalPage(req, res, pathname)) return;
 
     // Public pages of modules (short links, document verification, shared snippets, unsubscribe).
     for (const m of implementedModules) {
