@@ -1,12 +1,12 @@
 // Connected Apps views: app list, app visitor dashboard, visitor history.
 import { html, raw, render, icon, api, fmt, qs, toast, toastError, openModal, confirmDialog, busy, navigate, $, freshView } from '../core.js';
 import { pageHeader, kpiCard, badge, DataTable, emptyState, errorState, loadingBlock, trendChart, barList } from '../components.js';
-import { registerNav, can } from '../shell.js';
+import { registerNav, can, state } from '../shell.js';
 
 const M = 'connected';
 const DEVICE = { mobile: 'HP', tablet: 'Tablet', desktop: 'Desktop', bot: 'Bot', lainnya: 'Lainnya' };
 const KIND = { register: ['Pengunjung baru', 'green'], visit: ['Kunjungan', 'blue'], rename: ['Ganti nama', ''], action: ['Aksi', ''], signup: ['Daftar', 'green'], login: ['Login', 'blue'], logout: ['Logout', ''], login_failed: ['Login gagal', 'red'], active: ['Aktif', ''] };
-const ICONS = ['link', 'file', 'chart', 'building', 'users', 'grid', 'target', 'receipt', 'factory', 'kanban', 'layers', 'shield'];
+const ICONS = ['link', 'calendar', 'truck', 'file', 'chart', 'building', 'users', 'grid', 'target', 'receipt', 'factory', 'kanban', 'layers', 'shield'];
 registerNav(M, [{ items: [{ label: 'Aplikasi', href: '/connected', icon: 'link', match: /^\/connected/ }] }]);
 const intFmt = (v) => (Number.isInteger(v) ? fmt.number(v) : '');
 
@@ -23,6 +23,7 @@ function appModal(a, done) {
       <div class="field full"><label>Deskripsi</label><input class="input" name="description" maxlength="500" value="${a?.description || ''}"></div>
       <div class="field"><label>Jenis</label><select class="input" name="kind"><option value="visitors" ${a?.kind !== 'accounts' ? raw('selected') : ''}>Pengunjung (tanpa akun, isi nama)</option><option value="accounts" ${a?.kind === 'accounts' ? raw('selected') : ''}>Akun (daftar & login)</option></select></div>
       <div class="field"><label>Ikon</label><select class="input" name="icon">${ICONS.map((i) => html`<option ${i === (a?.icon || 'link') ? raw('selected') : ''}>${i}</option>`)}</select></div>
+      <div class="field full"><label>Tampil di workspace</label><select class="input" name="workspace_key"><option value="">Sama dengan Connected Apps</option>${(state.me.workspaces || []).map((w) => html`<option value="${w.key}" ${a?.workspace_key === w.key ? raw('selected') : ''}>${w.name}</option>`)}</select></div>
       <div class="field full"><label class="row"><input type="checkbox" name="show_in_launcher" ${a?.show_in_launcher === false ? '' : raw('checked')}> Tampilkan di launcher & sidebar workspace</label></div>
       ${a ? html`<div class="field"><label>Status</label><select class="input" name="status"><option value="active" ${a.status === 'active' ? raw('selected') : ''}>Aktif (log dicatat)</option><option value="paused" ${a.status === 'paused' ? raw('selected') : ''}>Dijeda (log diabaikan)</option></select></div>` : ''}
     </div><div class="callout red hidden" data-err style="margin-top:10px"></div>`,
@@ -30,7 +31,7 @@ function appModal(a, done) {
   const v = (n) => $(`[name=${n}]`, m.el)?.value;
   $('[data-ok]', m.el).addEventListener('click', (e) => busy(e.currentTarget, async () => {
     try {
-      const body = { name: v('name'), slug: v('slug'), url: v('url'), description: v('description'), status: v('status'), kind: v('kind'), icon: v('icon'), show_in_launcher: $('[name=show_in_launcher]', m.el).checked };
+      const body = { name: v('name'), slug: v('slug'), url: v('url'), description: v('description'), status: v('status'), kind: v('kind'), icon: v('icon'), show_in_launcher: $('[name=show_in_launcher]', m.el).checked, workspace_key: v('workspace_key') || null };
       const r = await api(`/api/connected/apps${a ? '/' + a.id : ''}`, { method: a ? 'PATCH' : 'POST', body });
       m.close(); done(r.data);
       if (!a) keyModal('Kunci log aplikasi', r.data.key);

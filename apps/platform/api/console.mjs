@@ -36,14 +36,15 @@ async function me(req) {
   ]);
   // Workspaces shown in the switcher: the owner sees every workspace enabled for the
   // organization (also empty ones, to fill them); others only those holding a module they can open.
-  const reachable = new Set(modules.rows.filter((m) => hasModule(s, m.module_key)).map((m) => m.workspace_key));
   // External apps (modules exporting launcherLinks, e.g. Connected Apps) appear in their module's workspace.
   const externalApps = [];
   for (const m of implementedModules) {
     if (!m.launcherLinks || !hasModule(s, m.key)) continue;
     const ws = modules.rows.find((x) => x.module_key === m.key)?.workspace_key;
-    try { for (const l of await m.launcherLinks(s)) externalApps.push({ ...l, workspace_key: ws, module_key: m.key }); } catch (error) { console.error(`Launcher links failed for ${m.key}:`, error); }
+    try { for (const l of await m.launcherLinks(s)) externalApps.push({ ...l, workspace_key: l.workspace_key || ws, module_key: m.key }); } catch (error) { console.error(`Launcher links failed for ${m.key}:`, error); }
   }
+  const reachable = new Set(modules.rows.filter((m) => hasModule(s, m.module_key)).map((m) => m.workspace_key));
+  for (const x of externalApps) reachable.add(x.workspace_key);
   const workspaceList = workspaces.rows
     .filter((w) => s.user.is_platform_owner || reachable.has(w.key))
     .map((w) => ({ ...w, module_count: modules.rows.filter((m) => m.workspace_key === w.key && hasModule(s, m.module_key)).length }));

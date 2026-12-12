@@ -1,5 +1,5 @@
 // Move the data of the former Febro Ecosystem (*.febro.id utility sites) into
-// the Toolkit workspace of an ORVA organization. Two steps, because the
+// the Space workspace (key toolkit) of an ORVA organization. Two steps, because the
 // ecosystem database is only readable by its own user:
 //
 //   1. node scripts/import-ecosystem.mjs export <ecosystem.sqlite> <out.json>
@@ -43,7 +43,7 @@ async function exportData(file, out) {
 
 // ---------------------------------------------------------------- import
 const SITES = [
-  ['eco.febro.id', 'Dashboard gabungan semua tools', '/', 'deletable', 'Semua fitur sudah ada di workspace Toolkit. Control Center SSO tetap tersedia di auth.febro.id/console selama auth.febro.id masih jalan.', 10],
+  ['eco.febro.id', 'Dashboard gabungan semua tools', '/', 'deletable', 'Semua fitur sudah ada di workspace Space. Control Center SSO tetap tersedia di auth.febro.id/console selama auth.febro.id masih jalan.', 10],
   ['tools.febro.id', 'JSON, Base64, URL, hash, UUID, password, statistik teks', '/utilities', 'deletable', 'Tidak menyimpan data. Fitur lebih lengkap di Utilities.', 20],
   ['qr.febro.id', 'QR generator (web, teks, Wi-Fi, vCard)', '/utilities/qr', 'deletable', 'Tidak menyimpan data. QR yang sudah dicetak berisi tujuan akhirnya, bukan alamat qr.febro.id.', 30],
   ['convert.febro.id', 'Gabung PDF, ambil halaman, gambar/teks ke PDF', '/utilities/pdf', 'deletable', 'Tidak menyimpan file.', 40],

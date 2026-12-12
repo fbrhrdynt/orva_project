@@ -37,7 +37,7 @@ export function parseAgent(ua = '') {
 async function listApps(req) {
   const s = await requirePermission(req, M, 'read');
   const { rows } = await pool.query(
-    `SELECT a.id, a.slug, a.name, a.url, a.description, a.key_prefix, a.status, a.kind, a.show_in_launcher, a.icon, a.last_event_at, a.created_at,
+    `SELECT a.id, a.slug, a.name, a.url, a.description, a.key_prefix, a.status, a.kind, a.show_in_launcher, a.icon, a.workspace_key, a.last_event_at, a.created_at,
             (SELECT count(*) FROM connected.events e WHERE e.app_id = a.id AND e.kind = 'signup' AND e.created_at > now() - interval '7 days') AS signups_week,
             (SELECT count(*) FROM connected.events e WHERE e.app_id = a.id AND e.kind = 'login' AND e.created_at > now() - interval '7 days') AS logins_week,
             (SELECT count(*) FROM connected.visitors v WHERE v.app_id = a.id) AS visitors,
@@ -48,7 +48,7 @@ async function listApps(req) {
   return { data: rows.map((r) => ({ ...r, visitors: Number(r.visitors), today: Number(r.today), week: Number(r.week), new_week: Number(r.new_week), signups_week: Number(r.signups_week), logins_week: Number(r.logins_week) })) };
 }
 async function loadApp(s, id) {
-  const a = (await pool.query(`SELECT id, slug, name, url, description, key_prefix, status, kind, show_in_launcher, icon, last_event_at, created_at FROM connected.apps WHERE id = $1 AND organization_id = $2`, [requireUuid(id, 'Aplikasi'), s.organization.id])).rows[0];
+  const a = (await pool.query(`SELECT id, slug, name, url, description, key_prefix, status, kind, show_in_launcher, icon, workspace_key, last_event_at, created_at FROM connected.apps WHERE id = $1 AND organization_id = $2`, [requireUuid(id, 'Aplikasi'), s.organization.id])).rows[0];
   if (!a) fail(404, 'Aplikasi tidak ditemukan.');
   return a;
 }
@@ -61,24 +61,25 @@ function appFields(b, cur = {}) {
   if (url && !/^https?:\/\/[^\s]+$/.test(url)) fail(422, 'URL aplikasi harus http(s)://…');
   const icon = String(v.icon || 'link'); if (!/^[a-zA-Z]{2,30}$/.test(icon)) fail(422, 'Ikon tidak valid.');
   return { slug, name: text(v.name, { label: 'Nama aplikasi', max: 120, required: true }), url, description: text(v.description, { label: 'Deskripsi', max: 500 }), status: oneOf(v.status || 'active', ['active', 'paused'], 'Status'),
-    kind: oneOf(v.kind || 'visitors', ['visitors', 'accounts'], 'Jenis'), show_in_launcher: v.show_in_launcher !== false, icon };
+    kind: oneOf(v.kind || 'visitors', ['visitors', 'accounts'], 'Jenis'), show_in_launcher: v.show_in_launcher !== false, icon,
+    workspace_key: v.workspace_key ? String(v.workspace_key).slice(0, 40) : null };
 }
 async function createApp(req) {
   const s = await requirePermission(req, M, 'create');
   const v = appFields(await readJson(req));
   const k = newKey();
   try {
-    const r = await pool.query(`INSERT INTO connected.apps(organization_id, slug, name, url, description, status, key_prefix, key_hash, created_by, kind, show_in_launcher, icon) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-      [s.organization.id, v.slug, v.name, v.url, v.description, v.status, k.prefix, k.hash, s.user.id, v.kind, v.show_in_launcher, v.icon]);
+    const r = await pool.query(`INSERT INTO connected.apps(organization_id, slug, name, url, description, status, key_prefix, key_hash, created_by, kind, show_in_launcher, icon, workspace_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [s.organization.id, v.slug, v.name, v.url, v.description, v.status, k.prefix, k.hash, s.user.id, v.kind, v.show_in_launcher, v.icon, v.workspace_key]);
     await audit(null, s, { action: 'CREATE', resourceType: 'connected.app', resourceId: r.rows[0].id, summary: `Connected app ${v.name}`, moduleKey: M });
     return { status: 201, body: { data: { id: r.rows[0].id, key: k.token } } };
-  } catch (e) { if (e.code === '23505') fail(409, `Kode ${v.slug} sudah dipakai.`); throw e; }
+  } catch (e) { if (e.code === '23505') fail(409, `Kode ${v.slug} sudah dipakai.`); if (e.code === '23503') fail(422, 'Workspace tidak ditemukan.'); throw e; }
 }
 async function updateApp(req, url, { id }) {
   const s = await requirePermission(req, M, 'update');
   const a = await loadApp(s, id);
   const v = appFields(await readJson(req), a);
-  await pool.query(`UPDATE connected.apps SET slug=$2, name=$3, url=$4, description=$5, status=$6, kind=$7, show_in_launcher=$8, icon=$9, updated_at=now() WHERE id=$1`, [a.id, v.slug, v.name, v.url, v.description, v.status, v.kind, v.show_in_launcher, v.icon]);
+  await pool.query(`UPDATE connected.apps SET slug=$2, name=$3, url=$4, description=$5, status=$6, kind=$7, show_in_launcher=$8, icon=$9, workspace_key=$10, updated_at=now() WHERE id=$1`, [a.id, v.slug, v.name, v.url, v.description, v.status, v.kind, v.show_in_launcher, v.icon, v.workspace_key]);
   await audit(null, s, { action: 'UPDATE', resourceType: 'connected.app', resourceId: a.id, summary: `Updated app ${v.name}${v.status !== a.status ? ` (${v.status})` : ''}`, moduleKey: M });
   return { data: { id: a.id } };
 }
@@ -239,8 +240,8 @@ export async function handleApi(req, res, pathname) {
 
 /** Contract for the Console launcher: external apps of the organization shown as tiles. */
 export async function launcherLinks(s) {
-  const { rows } = await pool.query(`SELECT id, name, url, description, icon, kind FROM connected.apps WHERE organization_id = $1 AND show_in_launcher AND status = 'active' AND url <> '' ORDER BY name`, [s.organization.id]);
-  return rows.map((r) => ({ key: `connected:${r.id}`, name: r.name, url: r.url, description: r.description || r.url.replace(/^https?:\/\//, ''), icon: r.icon || 'link', stats_link: `/connected/${r.id}` }));
+  const { rows } = await pool.query(`SELECT id, name, url, description, icon, kind, workspace_key FROM connected.apps WHERE organization_id = $1 AND show_in_launcher AND status = 'active' AND url <> '' ORDER BY name`, [s.organization.id]);
+  return rows.map((r) => ({ key: `connected:${r.id}`, name: r.name, url: r.url, description: r.description || r.url.replace(/^https?:\/\//, ''), icon: r.icon || 'link', workspace_key: r.workspace_key || undefined, stats_link: `/connected/${r.id}` }));
 }
 
 export async function summary(s) {
